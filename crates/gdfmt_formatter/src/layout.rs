@@ -184,7 +184,7 @@ impl<'a> Layout<'a> {
     }
 
     pub(super) fn document(&self, root: &SyntaxNode) -> Doc<'a> {
-        self.node(&Node::new(&root.green()))
+        self.node(&Node::new(root.green()))
     }
 
     fn inline_lambda(&self, node: &Node) -> bool {
@@ -741,7 +741,7 @@ mod tests {
                     ..Default::default()
                 };
                 let layout = Layout::new(&root, &source, &options);
-                for (red, borrowed) in root.descendants().zip(Node::new(&green).descendants()) {
+                for (red, borrowed) in root.descendants().zip(Node::new(green).descendants()) {
                     let last = |node: &SyntaxNode| {
                         node.descendants_with_tokens()
                             .filter_map(SyntaxElement::into_token)

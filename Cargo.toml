@@ -17,12 +17,12 @@ gdfmt_formatter = { path = "crates/gdfmt_formatter", version = "=0.1.0" }
 gdfmt = { path = "crates/gdfmt", version = "=0.1.0" }
 gdfmt_config = { path = "crates/gdfmt_config", version = "=0.1.0" }
 gdfmt_workspace = { path = "crates/gdfmt_workspace", version = "=0.1.0" }
-clap = { version = "4.5", features = ["derive"] }
+clap = { version = "4.6", features = ["derive"] }
 ignore = "0.4"
 globset = "0.4"
 ec4rs = { version = "1.2", features = ["track-source"] }
-jsonschema = { version = "0.33", default-features = false }
-rowan = "0.16"
+jsonschema = { version = "0.65", default-features = false }
+rowan = "0.17"
 schemars = "1.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

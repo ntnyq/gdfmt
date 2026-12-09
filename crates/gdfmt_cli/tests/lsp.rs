@@ -74,9 +74,7 @@ impl Client {
 
     fn request(&mut self, method: &str, params: Value) -> Value {
         let id = self.send(method, params);
-        let response = self.response(id);
-        assert!(response.error.is_none(), "{:?}", response.error);
-        response.result.unwrap_or(Value::Null)
+        self.response(id).response_result.unwrap()
     }
 
     fn initialize(&mut self, cwd: &std::path::Path) {
@@ -150,8 +148,7 @@ fn lsp_rejects_range_formatting_without_falling_back_to_document_formatting() {
             }, "options": {"tabSize": 2, "insertSpaces": true}}),
         );
         let response = client.response(id);
-        assert_eq!(response.error.unwrap().code, -32601);
-        assert!(response.result.is_none());
+        assert_eq!(response.response_result.unwrap_err().code, -32601);
     }
     assert_ne!(client.format(uri), json!([]));
     client.shutdown();
@@ -250,7 +247,10 @@ fn lsp_formats_editor_text_and_reloads_configuration_without_writing() {
         "textDocument/formatting",
         json!({"textDocument": {"uri": uri}}),
     );
-    assert_eq!(client.response(id).error.unwrap().code, -32602);
+    assert_eq!(
+        client.response(id).response_result.unwrap_err().code,
+        -32602
+    );
     client.shutdown();
     assert_eq!(std::fs::read_to_string(path).unwrap(), "var disk=0\n");
 }
@@ -285,7 +285,7 @@ fn lsp_returns_diagnostics_without_edits_for_invalid_source() {
     );
     let diagnostics = &diagnostics.params["diagnostics"][0];
     assert!(diagnostics["range"]["start"]["character"].as_u64().unwrap() <= 21);
-    assert_eq!(client.response(id).result.unwrap(), json!([]));
+    assert_eq!(client.response(id).response_result.unwrap(), json!([]));
     client.shutdown();
 }
 
@@ -300,10 +300,16 @@ fn lsp_cancels_pending_work_and_discards_changed_document_results() {
         client.open(uri, &source);
         let first = client.send(method, json!({"textDocument": {"uri": uri}}));
         client.notify("$/cancelRequest", json!({"id": first}));
-        assert_eq!(client.response(first).error.unwrap().code, -32800);
+        assert_eq!(
+            client.response(first).response_result.unwrap_err().code,
+            -32800
+        );
         let second = client.send(method, json!({"textDocument": {"uri": uri}}));
         client.notify("textDocument/didChange", json!({"textDocument": {"uri": uri, "version": 2}, "contentChanges": [{"text": "var fresh = 2\n"}]}));
-        assert_eq!(client.response(second).error.unwrap().code, -32801);
+        assert_eq!(
+            client.response(second).response_result.unwrap_err().code,
+            -32801
+        );
         assert_eq!(client.format(uri), json!([]));
         client.shutdown();
     }

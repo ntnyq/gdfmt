@@ -129,7 +129,7 @@ pub fn format_with_regions(
     if diagnostics
         .iter()
         .any(|diagnostic| diagnostic.severity == Severity::Error)
-        || contains_errors(&root.green())
+        || contains_errors(root.green())
     {
         return Err(FormatError::InvalidSyntax);
     }
@@ -311,7 +311,7 @@ fn same_shape(left: &rowan::GreenNodeData, right: &rowan::GreenNodeData) -> bool
 /// its own-line/suffix role and any dangling suite owner. Parentheses, commas,
 /// semicolons and signed-number tokens remain significant.
 pub fn structurally_equivalent(left: &LosslessTree, right: &LosslessTree) -> bool {
-    if !same_shape(&left.root().green(), &right.root().green()) {
+    if !same_shape(left.root().green(), right.root().green()) {
         return false;
     }
     let before = CommentAnchors::new(left);

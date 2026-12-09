@@ -29,10 +29,15 @@ gdfmt_cli = { path = "../gdfmt_cli" }
 gdfmt_config.workspace = true
 gdfmt_text.workspace = true
 gdfmt_workspace.workspace = true
-napi = { version = "=3.14.2", default-features = false, features = ["napi4", "dyn-symbols"] }
-napi-derive = { version = "=3.6.12", default-features = false, features = ["strict"] }
+napi = { version = "=3.17.0", default-features = false, features = [
+  "napi4",
+  "dyn-symbols",
+] }
+napi-derive = { version = "=3.8.0", default-features = false, features = [
+  "strict",
+] }
 serde.workspace = true
 serde_json.workspace = true
 
 [build-dependencies]
-napi-build = "=2.6.0"
+napi-build = "=2.7.0"

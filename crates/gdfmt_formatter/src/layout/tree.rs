@@ -210,7 +210,7 @@ mod tests {
             };
             let root = tree.root();
             let green = root.green();
-            let view = Node::new(&green);
+            let view = Node::new(green);
             let before: Vec<_> = root
                 .descendants_with_tokens()
                 .map(|element| {
@@ -226,7 +226,7 @@ mod tests {
                 .collect();
             assert_eq!(before, after, "{source}");
             assert_eq!(
-                crate::contains_errors(&green),
+                crate::contains_errors(green),
                 root.descendants_with_tokens()
                     .any(|element| matches!(element.kind(), K::ErrorNode | K::Error)),
                 "{source}"
