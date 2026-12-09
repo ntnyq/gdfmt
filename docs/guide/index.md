@@ -30,7 +30,7 @@ cargo install gdfmt_cli --version '=0.1.0' --locked
 gdfmt --version
 ```
 
-For npm, use Node 22.13+ on 22.x or Node 24.x and keep optional dependencies enabled:
+For npm, use Node 22.13+ on 22.x, Node 24.x, or Node 26.x and keep optional dependencies enabled:
 
 ```sh
 pnpm add -D @gdfmt/gdfmt@latest

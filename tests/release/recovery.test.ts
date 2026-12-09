@@ -1,9 +1,9 @@
-import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { expect, test } from 'vitest'
 import { validateRecoveryProvenance } from '../../scripts/release/recovery.ts'
 
 function recoveryFixture() {
   const revision = 'a'.repeat(40)
+
   return {
     artifact: {
       expired: false,
@@ -33,14 +33,14 @@ function recoveryFixture() {
 
 test('recovery derives the original run and version tag from the artifact, accepting paginated successful jobs', () => {
   const { artifact, run, jobs } = recoveryFixture()
-  assert.deepEqual(
+
+  expect(
     validateRecoveryProvenance(artifact, run, jobs, 'ntnyq/gdfmt'),
-    {
-      runId: 100,
-      tag: 'v0.1.0-alpha.5',
-      revision: 'a'.repeat(40),
-    },
-  )
+  ).toStrictEqual({
+    runId: 100,
+    tag: 'v0.1.0-alpha.5',
+    revision: 'a'.repeat(40),
+  })
 })
 
 test('recovery rejects expired, foreign, mismatched and unsuccessful provenance', () => {
@@ -48,16 +48,18 @@ test('recovery rejects expired, foreign, mismatched and unsuccessful provenance'
     mutate: (fixture: ReturnType<typeof recoveryFixture>) => void,
   ): void => {
     const fixture = recoveryFixture()
+
     mutate(fixture)
-    assert.throws(() =>
+    expect(() =>
       validateRecoveryProvenance(
         fixture.artifact,
         fixture.run,
         fixture.jobs,
         'ntnyq/gdfmt',
       ),
-    )
+    ).toThrow()
   }
+
   reject(({ artifact }) => {
     artifact.expired = true
   })

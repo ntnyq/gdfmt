@@ -1,3 +1,4 @@
+import { expect } from 'vitest'
 import * as vscode from 'vscode'
 import { documentEdits, UnsupportedLineEndingsError } from '../src/formatting'
 
@@ -8,6 +9,7 @@ export async function verifyFormattingBoundaries(
   document: vscode.TextDocument,
 ): Promise<void> {
   const source = document.getText()
+
   for (const range of [
     new vscode.Range(0, 0, 0, 0),
     new vscode.Range(0, 0, 0, 3),
@@ -19,22 +21,15 @@ export async function verifyFormattingBoundaries(
       tabSize: 2,
       insertSpaces: true,
     })
-    if (edits?.length)
-      throw new Error('range formatting must not return whole-document edits')
+
+    expect(edits ?? [], 'range formatting must return no edits').toHaveLength(0)
   }
   for (const output of ['var x = 1\r\nvar y = 2\n', 'var x = 1\r']) {
-    let rejected = false
-    try {
-      documentEdits(document, source, output, 'preserve')
-    } catch (error) {
-      if (!(error instanceof UnsupportedLineEndingsError)) throw error
-      rejected = true
-    }
-    if (!rejected)
-      throw new Error('preserve must not normalize mixed or bare-CR output')
+    expect(() => documentEdits(document, source, output, 'preserve')).toThrow(
+      UnsupportedLineEndingsError,
+    )
   }
-  if (documentEdits(document, source, source, 'crlf').length)
-    throw new Error('unchanged core output must leave the buffer EOL alone')
-  if (document.getText() !== source)
-    throw new Error('boundary checks must leave the document unchanged')
+
+  expect(documentEdits(document, source, source, 'crlf')).toHaveLength(0)
+  expect(document.getText()).toBe(source)
 }

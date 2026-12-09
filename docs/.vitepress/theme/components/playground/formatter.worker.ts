@@ -8,10 +8,12 @@ function reply(message: WorkerResponse): void {
 
 try {
   const formatter = await createFormatter({ wasm: wasmUrl })
+
   self.onmessage = ({ data }: MessageEvent<FormatRequest>) => {
     try {
       const start = performance.now()
       const result = formatter.formatSync(data.source, data.options)
+
       reply({
         type: 'result',
         id: data.id,

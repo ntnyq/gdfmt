@@ -1,4 +1,3 @@
-import assert from 'node:assert/strict'
 import {
   copyFileSync,
   mkdirSync,
@@ -9,7 +8,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test } from 'node:test'
+import { assert, expect, test } from 'vitest'
 import {
   checkRelease,
   compareVersions,
@@ -28,6 +27,7 @@ import {
 
 function fixture(): string {
   const root = mkdtempSync(join(tmpdir(), 'gdfmt-version-'))
+
   for (const file of [
     'Cargo.toml',
     'Cargo.lock',
@@ -41,29 +41,35 @@ function fixture(): string {
     'packages/gdfmt/src/targets.json',
   ]) {
     const destination = join(root, file)
+
     mkdirSync(join(destination, '..'), { recursive: true })
     copyFileSync(join(repositoryRoot, file), destination)
   }
   for (const name of [...publicCrates, ...privateCrates]) {
     const directory = name === 'xtask' ? 'xtask' : `crates/${name}`
+
     mkdirSync(join(root, directory, 'src'), { recursive: true })
     copyFileSync(
       join(repositoryRoot, directory, 'Cargo.toml'),
       join(root, directory, 'Cargo.toml'),
     )
+
     if (publicCrates.includes(name))
       copyFileSync(
         join(repositoryRoot, 'LICENSE'),
         join(root, directory, 'LICENSE'),
       )
+
     writeFileSync(join(root, directory, 'src/lib.rs'), '')
     writeFileSync(join(root, directory, 'src/main.rs'), 'fn main() {}\n')
   }
+
   return root
 }
 
 test('version update synchronizes every public and private Rust package, dependency and npm platform', () => {
   const root = fixture()
+
   try {
     const before = checkRelease(root)
     const currentMajor = before.split('.')[0]
@@ -72,15 +78,14 @@ test('version update synchronizes every public and private Rust package, depende
       join(repositoryRoot, 'package.json'),
       'utf8',
     )
+
     updateVersion(root, next)
-    assert.equal(checkRelease(root, `v${next}`), next)
-    assert.throws(() => checkRelease(root, `v${before}`), /release tag/)
-    assert.equal(
-      readFileSync(join(repositoryRoot, 'package.json'), 'utf8'),
+    expect(checkRelease(root, `v${next}`)).toBe(next)
+    expect(() => checkRelease(root, `v${before}`)).toThrow(/release tag/)
+    expect(readFileSync(join(repositoryRoot, 'package.json'), 'utf8')).toBe(
       rootManifest,
     )
-    assert.equal(
-      readFileSync(join(root, 'pnpm-lock.yaml'), 'utf8'),
+    expect(readFileSync(join(root, 'pnpm-lock.yaml'), 'utf8')).toBe(
       readFileSync(join(repositoryRoot, 'pnpm-lock.yaml'), 'utf8'),
     )
   } finally {
@@ -90,12 +95,15 @@ test('version update synchronizes every public and private Rust package, depende
 
 test('dry-run and invalid versions never modify release files', () => {
   const root = fixture()
+
   try {
     const current = checkRelease(root)
     const path = join(root, 'Cargo.toml')
     const original = readFileSync(path, 'utf8')
+
     updateVersion(root, '999.0.0', true)
-    assert.equal(readFileSync(path, 'utf8'), original)
+    expect(readFileSync(path, 'utf8')).toBe(original)
+
     for (const version of [
       'v1.0.0',
       '1.0',
@@ -106,8 +114,9 @@ test('dry-run and invalid versions never modify release files', () => {
       current,
       '0.0.0',
     ])
-      assert.throws(() => planVersionUpdate(root, version))
-    assert.equal(readFileSync(path, 'utf8'), original)
+      expect(() => planVersionUpdate(root, version)).toThrow()
+
+    expect(readFileSync(path, 'utf8')).toBe(original)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
@@ -115,11 +124,13 @@ test('dry-run and invalid versions never modify release files', () => {
 
 test('version updates target workspace.package and preserve unrelated versions', () => {
   const root = fixture()
+
   try {
     const current = checkRelease(root)
     const next = '999.0.0-rc.1'
     const cargoPath = join(root, 'Cargo.toml')
     const comment = `# version = "${current}"\n# [workspace.package]\n`
+
     writeFileSync(cargoPath, comment + readFileSync(cargoPath, 'utf8'))
     const editorPath = join(root, 'editors/vscode/package.json')
     const editorVersion = readObject(
@@ -127,28 +138,32 @@ test('version updates target workspace.package and preserve unrelated versions',
     ).version
     const plan = planVersionUpdate(root, next)
     const cargo = plan.get(cargoPath)
-    assert.ok(cargo)
-    assert.ok(cargo.startsWith(comment))
-    assert.equal(workspaceVersion(cargo), next)
+
+    assert.isOk(cargo)
+    assert.isOk(cargo.startsWith(comment))
+    expect(workspaceVersion(cargo)).toBe(next)
     const originals = new Map(
       [...plan.keys()].map(path => [path, readFileSync(path, 'utf8')]),
     )
+
     updateVersion(root, next, true)
+
     for (const [path, text] of originals)
-      assert.equal(readFileSync(path, 'utf8'), text)
+      expect(readFileSync(path, 'utf8')).toBe(text)
+
     updateVersion(root, next)
-    assert.equal(checkRelease(root, `v${next}`), next)
+    expect(checkRelease(root, `v${next}`)).toBe(next)
     const editor = readObject(JSON.parse(readFileSync(editorPath, 'utf8')))
-    assert.equal(editor.version, editorVersion)
-    assert.equal(editor.gdfmtVersion, next)
-    assert.equal(
+
+    expect(editor.version).toBe(editorVersion)
+    expect(editor.gdfmtVersion).toBe(next)
+    expect(
       readObject(
         JSON.parse(
           readFileSync(join(root, 'packages/wasm/package.json'), 'utf8'),
         ),
       ).version,
-      next,
-    )
+    ).toBe(next)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
@@ -156,10 +171,12 @@ test('version updates target workspace.package and preserve unrelated versions',
 
 test('release checks reject invalid Marketplace versions and host/core version drift', () => {
   const root = fixture()
+
   try {
     const path = join(root, 'editors/vscode/package.json')
     const original = readFileSync(path, 'utf8')
     const manifest = readObject(JSON.parse(original))
+
     for (const version of [
       '01.0.0',
       '0.01.0',
@@ -167,18 +184,20 @@ test('release checks reject invalid Marketplace versions and host/core version d
       '9007199254740992.0.0',
     ]) {
       writeFileSync(path, JSON.stringify({ ...manifest, version }))
-      assert.throws(() => checkRelease(root), /SemVer/)
+      expect(() => checkRelease(root)).toThrow(/SemVer/)
     }
+
     writeFileSync(
       path,
       JSON.stringify({ ...manifest, gdfmtVersion: '999.0.0' }),
     )
-    assert.throws(() => checkRelease(root), /VS Code\/core version mismatch/)
+    expect(() => checkRelease(root)).toThrow(/VS Code\/core version mismatch/)
     writeFileSync(path, original)
     const wasmPath = join(root, 'packages/wasm/package.json')
     const wasm = readObject(JSON.parse(readFileSync(wasmPath, 'utf8')))
+
     writeFileSync(wasmPath, JSON.stringify({ ...wasm, version: '999.0.0' }))
-    assert.throws(() => checkRelease(root), /Cargo\/WASM version mismatch/)
+    expect(() => checkRelease(root)).toThrow(/Cargo\/WASM version mismatch/)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
@@ -186,17 +205,19 @@ test('release checks reject invalid Marketplace versions and host/core version d
 
 test('release checks reject inconsistent optional dependencies and unsafe publish configuration', () => {
   const root = fixture()
+
   try {
     const path = join(root, 'packages/gdfmt/package.json')
     const original = readFileSync(path, 'utf8')
     const manifest = readObject(JSON.parse(original))
+
     manifest.optionalDependencies = {
       ...readObject(manifest.optionalDependencies),
       '@gdfmt/darwin-arm64': '9.9.9',
     }
     writeFileSync(path, JSON.stringify(manifest))
-    assert.throws(() => checkRelease(root), /platform packages/)
-    assert.throws(() => updateVersion(root, '999.0.0'), /platform packages/)
+    expect(() => checkRelease(root)).toThrow(/platform packages/)
+    expect(() => updateVersion(root, '999.0.0')).toThrow(/platform packages/)
     writeFileSync(path, original)
     writeFileSync(
       path,
@@ -208,9 +229,10 @@ test('release checks reject inconsistent optional dependencies and unsafe publis
         },
       }),
     )
-    assert.throws(() => checkRelease(root), /Trusted Publisher repository/)
+    expect(() => checkRelease(root)).toThrow(/Trusted Publisher repository/)
     writeFileSync(path, original)
     const cargo = join(root, 'crates/gdfmt_text/Cargo.toml')
+
     writeFileSync(
       cargo,
       readFileSync(cargo, 'utf8').replace(
@@ -218,7 +240,7 @@ test('release checks reject inconsistent optional dependencies and unsafe publis
         'publish = false',
       ),
     )
-    assert.throws(() => checkRelease(root), /must only publish/)
+    expect(() => checkRelease(root)).toThrow(/must only publish/)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
@@ -236,13 +258,15 @@ test('SemVer channels and precedence handle prereleases and numeric identifiers'
     '1.0.1',
     '2.0.0',
   ]
+
   for (let index = 1; index < versions.length; index++) {
-    assert.equal(compareVersions(versions[index - 1], versions[index]), -1)
-    assert.equal(compareVersions(versions[index], versions[index - 1]), 1)
+    expect(compareVersions(versions[index - 1], versions[index])).toBe(-1)
+    expect(compareVersions(versions[index], versions[index - 1])).toBe(1)
   }
-  assert.equal(compareVersions('1.0.0', '1.0.0'), 0)
-  assert.equal(releaseChannel('1.0.0-rc.1'), 'next')
-  assert.equal(releaseChannel('1.0.0'), 'latest')
-  assert.throws(() => validateVersion('1.0.0+build'))
-  assert.throws(() => validateVersion('9007199254740992.0.0'))
+
+  expect(compareVersions('1.0.0', '1.0.0')).toBe(0)
+  expect(releaseChannel('1.0.0-rc.1')).toBe('next')
+  expect(releaseChannel('1.0.0')).toBe('latest')
+  expect(() => validateVersion('1.0.0+build')).toThrow()
+  expect(() => validateVersion('9007199254740992.0.0')).toThrow()
 })

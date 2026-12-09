@@ -5,16 +5,19 @@ import type { WorkerRequest, WorkerResponse } from './protocol'
 let formatter: Formatter | undefined
 // Serial initialization also covers messages arriving while WASM is loading.
 let operation = Promise.resolve()
+
 self.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
   operation = operation.then(async () => {
     const request = event.data
     let response: WorkerResponse
+
     try {
       if (request.kind === 'initialize') {
         formatter = await createFormatter({ wasm: request.wasm })
         response = { id: request.id, kind: 'ready' }
       } else {
         if (!formatter) throw new Error('formatter is not initialized')
+
         switch (request.kind) {
           case 'format':
             response = {
@@ -49,6 +52,7 @@ self.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
           error instanceof WebAssembly.RuntimeError,
       }
     }
+
     self.postMessage(response)
   })
 })

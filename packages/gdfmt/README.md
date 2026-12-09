@@ -59,7 +59,7 @@ gdfmt --reporter=json check src
 Exit codes: 0 success, 1 source/format findings, 2 host/internal failures. The
 export `@gdfmt/gdfmt/schema.json` is the configuration schema generated from Rust.
 
-The native packages target Node **22.13+ on 22.x and 24.x** with Node-API 4:
+The native packages target Node **22.13+ on 22.x, 24.x, and 26.x** with Node-API 4:
 macOS arm64/x64, Windows x64 MSVC, Linux x64 glibc/musl. Each root/platform package
 has the same exact version. Install with optional dependencies enabled. Loading
 fails clearly for missing, mismatched, corrupt or unsupported binaries; there is

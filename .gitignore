@@ -1,20 +1,26 @@
-/target/
-/packages/gdfmt/dist/
-/packages/gdfmt/LICENSE
-/packages/gdfmt/LICENSE-THIRD-PARTY
+.DS_Store
 /node_modules/
 **/node_modules/
-.DS_Store
+*.log*
+*.local
 
-/docs/.vitepress/cache/
-/docs/.vitepress/dist/
+**/dist/**
 
-/packages/wasm/dist/
+docs/.vitepress/cache/
+docs/.vitepress/dist/
+docs/.vitepress/temp/
+
+/.vscode-test/
+
+.vitest/
+
+/target/
+/packages/gdfmt/LICENSE
+/packages/gdfmt/LICENSE-THIRD-PARTY
+
 /packages/wasm/LICENSE
 /packages/wasm/LICENSE-THIRD-PARTY
-/editors/vscode/dist/
 /editors/vscode/server/
 /editors/vscode/schemas/
 /editors/vscode/LICENSE
 /editors/vscode/LICENSE-THIRD-PARTY
-/.vscode-test/

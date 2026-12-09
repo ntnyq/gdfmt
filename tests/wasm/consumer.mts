@@ -7,14 +7,16 @@ const options: TextOptions = {
 }
 const formatter = await createFormatter({ wasm: new Uint8Array() })
 const result: FormatResult = formatter.formatSync('var x=1\n', options)
+
 result.output?.toUpperCase()
 // @ts-expect-error filesystem options belong to the native host
 formatter.formatSync('', { cwd: '/tmp' })
 
-formatter.parseConfig('{\"root\":true}')
+formatter.parseConfig('{"root":true}')
 const parsed = formatter.parseConfig(
   '{"$schema":"schema.json","schemaVersion":1}',
 )
+
 parsed.$schema satisfies string | undefined
 parsed.schemaVersion satisfies 1 | undefined
 formatter.resolveTextOptions([{ format: { finalNewline: false } }])

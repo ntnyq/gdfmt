@@ -49,9 +49,11 @@ export const preservationCases: readonly PreservationCase[] = (
       rejects: false,
     },
   ]
+
   for (const quote of ['"""', "'''"]) {
     const name = quote === '"""' ? 'double' : 'single'
     const literal = `${quote}first${newline}second${quote}`
+
     cases.push(
       {
         name: `multiline-${name}-mixed-${sourceEnding}`,
@@ -79,5 +81,6 @@ export const preservationCases: readonly PreservationCase[] = (
       },
     )
   }
+
   return cases
 })

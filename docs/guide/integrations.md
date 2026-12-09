@@ -47,12 +47,12 @@ command with `--force`.
 
 Alternatively, install a matching native VSIX from the project's
 [GitHub Releases](https://github.com/ntnyq/gdfmt/releases), or build one with
-`pnpm package:vscode`. Use **Extensions: Install from VSIX**.
+`pnpm -C editors/vscode package`. Use **Extensions: Install from VSIX**.
 The extension bundles its native formatter and needs no separate Node installation.
 For SSH, WSL and containers, connect first and install in that remote window for
 the remote extension host's platform.
 
-Source builds require the pinned Rust toolchain, Node 22.13+ on 22.x or Node 24.x,
+Source builds require the pinned Rust toolchain, Node 22.18+ on 22.x, Node 24.11+ on 24.x, or Node 26+,
 and the pnpm version in `package.json`. Run `pnpm install --frozen-lockfile` first.
 See [build setup](https://github.com/ntnyq/gdfmt/blob/main/CONTRIBUTING.md#wasm-and-editors).
 Choose the native VSIX for the extension host's OS/CPU/libc; a WSL, SSH or container
@@ -136,13 +136,13 @@ Commands: **gdfmt: Restart Server**, **gdfmt: Show Output**, **gdfmt: Show Versi
 ### VS Code Web
 
 Web source builds additionally require wasm-pack and the `wasm32-unknown-unknown`
-Rust target. Run `pnpm package:vscode:web` to build
+Rust target. Run `pnpm -C editors/vscode package:web` to build
 `target/editors/web/gdfmt-CORE_VERSION-web.vsix`. `CORE_VERSION` is the exact
 `gdfmtVersion`, including any prerelease suffix; it is independent of the numeric
 Marketplace extension version. Building a VSIX does not publish it to Marketplace.
 The tested browser-only VS Code 1.96.4 does not expose the local VSIX installation
 action without a local/remote extension-management server. Use the existing Gallery
-stable release, the staged development host via `pnpm test:vscode:web`, or
+stable release, the staged development host via `pnpm -C editors/vscode test:web`, or
 [official developer sideloading](https://code.visualstudio.com/api/extension-guides/web-extensions#test-your-web-extension-in-vscode-dev).
 A Web host that supports VSIX installation can use the Web asset; do not infer
 support merely from a successful development-host test. Use the same default

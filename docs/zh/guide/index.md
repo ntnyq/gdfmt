@@ -30,7 +30,7 @@ cargo install gdfmt_cli --version '=0.1.0' --locked
 gdfmt --version
 ```
 
-npm 方式需要 Node 22.x 的 22.13+ 或 Node 24.x，并保留 optional dependencies：
+npm 方式需要 Node 22.x 的 22.13+、Node 24.x 或 Node 26.x，并保留 optional dependencies：
 
 ```sh
 pnpm add -D @gdfmt/gdfmt@latest

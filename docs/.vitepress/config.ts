@@ -71,7 +71,39 @@ export default defineConfig({
   description: 'A GDScript formatter, built in Rust.',
   cleanUrls: true,
   vite: {
-    plugins: [tailwindcss()],
+    plugins: [
+      tailwindcss(),
+      {
+        name: 'gdfmt:monaco-chunks',
+        apply: 'build',
+        config(config) {
+          if (config.build?.ssr) return
+
+          // Add to the chunk groups that VitePress sets for its client build.
+          return {
+            build: {
+              rolldownOptions: {
+                output: {
+                  // Monaco relies on module initialization order across chunks.
+                  strictExecutionOrder: true,
+                  codeSplitting: {
+                    groups: [
+                      {
+                        name: 'monaco',
+                        test: /\/node_modules\/monaco-editor\//,
+                        priority: 1,
+                        // Rolldown measures this size before minification.
+                        maxSize: 1_200_000,
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+          }
+        },
+      },
+    ],
     worker: { format: 'es' },
     optimizeDeps: { exclude: ['@gdfmt/wasm'] },
   },

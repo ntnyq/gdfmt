@@ -1,23 +1,22 @@
-import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { Server } from 'node:http'
 import { extname, resolve, sep } from 'node:path'
-import { after, before, describe, test } from 'node:test'
 import { chromium } from 'playwright'
 import type { Browser, Page } from 'playwright'
+import { afterAll, assert, beforeAll, describe, expect, test } from 'vitest'
 import { byteOffsetToPosition } from '../../docs/.vitepress/theme/components/playground/protocol.ts'
 
 test('diagnostic byte offsets account for Unicode and CRLF', () => {
   const source = '# 中文 😀\r\nvar text="😀"; ?\n'
   const prefix = source.slice(0, source.indexOf('?'))
-  assert.deepEqual(
+
+  expect(
     byteOffsetToPosition(source, new TextEncoder().encode(prefix).length),
-    {
-      lineNumber: 2,
-      column: 'var text="😀"; '.length + 1,
-    },
-  )
+  ).toStrictEqual({
+    lineNumber: 2,
+    column: 'var text="😀"; '.length + 1,
+  })
 })
 
 async function waitForOutput(page: Page): Promise<void> {
@@ -25,6 +24,7 @@ async function waitForOutput(page: Page): Promise<void> {
     const copy = document.querySelector<HTMLButtonElement>(
       '[aria-label="Copy output"], [aria-label="复制结果"]',
     )
+
     return copy && !copy.disabled
   })
 }
@@ -48,16 +48,19 @@ async function selectOption(
 
 async function downloadText(page: Page, name: string): Promise<string> {
   const pending = page.waitForEvent('download')
+
   await page.getByRole('button', { name, exact: true }).click()
   const download = await pending
   const path = await download.path()
-  assert.ok(path)
+
+  assert.isOk(path)
+
   return readFile(path, 'utf8')
 }
 
 describe(
   'built playground formats locally, applies options, recovers, and supports both locales',
-  { timeout: 120_000, concurrency: false },
+  { timeout: 120_000, concurrent: false },
   () => {
     let server: Server
     let browser: Browser
@@ -65,7 +68,7 @@ describe(
     let origin: string
     const errors: string[] = []
 
-    before(async () => {
+    beforeAll(async () => {
       const root = resolve('docs/.vitepress/dist')
       const mime: Record<string, string> = {
         '.html': 'text/html',
@@ -75,6 +78,7 @@ describe(
         '.svg': 'image/svg+xml',
         '.woff2': 'font/woff2',
       }
+
       server = createServer(async (request, response) => {
         const pathname = new URL(request.url ?? '/', 'http://localhost')
           .pathname
@@ -82,12 +86,16 @@ describe(
           root,
           `.${pathname.endsWith('/') ? `${pathname}index.html` : extname(pathname) ? pathname : `${pathname}.html`}`,
         )
+
         if (!file.startsWith(`${root}${sep}`)) {
           response.writeHead(403).end()
+
           return
         }
+
         try {
           const bytes = await readFile(file)
+
           response.setHeader(
             'Content-Type',
             mime[extname(file)] ?? 'application/octet-stream',
@@ -99,7 +107,8 @@ describe(
       })
       await new Promise<void>(done => server.listen(0, '127.0.0.1', done))
       const address = server.address()
-      assert.ok(address && typeof address === 'object')
+
+      assert.isOk(address && typeof address === 'object')
       browser = await chromium.launch()
       page = await browser.newPage({
         viewport: { width: 1440, height: 1000 },
@@ -108,27 +117,27 @@ describe(
       origin = `http://127.0.0.1:${address.port}`
     })
 
-    after(async () => {
+    afterAll(async () => {
       await browser?.close()
+
       if (server?.listening)
         await new Promise<void>((done, reject) =>
           server.close(error => (error ? reject(error) : done())),
         )
-      assert.deepEqual(errors, [])
+
+      expect(errors).toStrictEqual([])
     })
 
     test('loads real Monaco and WASM without the documentation sidebar', async () => {
       await page.goto(`${origin}/playground`)
       await waitForOutput(page)
       await page.locator('.monaco-editor').nth(1).waitFor()
-      assert.equal(await page.locator('.VPSidebar:visible').count(), 0)
-      assert.equal(await page.locator('select:visible').count(), 0)
-      assert.match(
-        await page.getByTestId('format-duration').innerText(),
+      expect(await page.locator('.VPSidebar:visible').count()).toBe(0)
+      expect(await page.locator('select:visible').count()).toBe(0)
+      expect(await page.getByTestId('format-duration').innerText()).toMatch(
         /^\d+\.\d{2} ms$/,
       )
-      assert.match(
-        await downloadText(page, 'Download output'),
+      expect(await downloadText(page, 'Download output')).toMatch(
         /var speed: float = 300\.0/,
       )
     })
@@ -136,37 +145,32 @@ describe(
     test('live edits, manual formatting, diagnostics, and recovery', async () => {
       await editSource(page, 'var value=1\n')
       await waitForOutput(page)
-      assert.equal(
-        await downloadText(page, 'Download output'),
+      expect(await downloadText(page, 'Download output')).toBe(
         'var value = 1\n',
       )
       await page.getByRole('switch', { name: 'Format on change' }).click()
       await editSource(page, 'var text="中文 😀"\n')
-      assert.equal(
+      expect(
         await page
           .getByRole('button', { name: 'Download output' })
           .isDisabled(),
-        true,
-      )
+      ).toBe(true)
       await page.keyboard.press('ControlOrMeta+Enter')
       await waitForOutput(page)
-      assert.equal(
-        await downloadText(page, 'Download output'),
+      expect(await downloadText(page, 'Download output')).toBe(
         'var text = "中文 😀"\n',
       )
       await page.getByRole('switch', { name: 'Format on change' }).click()
       await editSource(page, 'func broken(\n')
       await page.getByRole('region', { name: 'Diagnostics' }).waitFor()
-      assert.equal(
+      expect(
         await page.getByRole('button', { name: 'Copy output' }).isDisabled(),
-        true,
-      )
+      ).toBe(true)
       await page.getByRole('button', { name: 'Reset source' }).click()
       await waitForOutput(page)
-      assert.equal(
+      expect(
         await page.getByRole('region', { name: 'Diagnostics' }).count(),
-        0,
-      )
+      ).toBe(0)
     })
 
     test('select menus support keyboard selection and dismissal', async () => {
@@ -174,6 +178,7 @@ describe(
         name: 'Godot language version',
         exact: true,
       })
+
       await version.focus()
       await page.keyboard.press('Enter')
       await page.getByRole('listbox').waitFor()
@@ -190,26 +195,26 @@ describe(
       )
       await page.keyboard.press('Enter')
       await waitForOutput(page)
-      assert.equal((await version.innerText()).trim(), 'Godot 4.6')
-      assert.equal(
+      expect((await version.innerText()).trim()).toBe('Godot 4.6')
+      expect(
         await version.evaluate(node => node === document.activeElement),
-        true,
-      )
+      ).toBe(true)
       await version.click()
       await page.getByRole('listbox').waitFor()
       await page.keyboard.press('ArrowDown')
       await page.keyboard.press('Escape')
-      assert.equal(await page.getByRole('listbox').count(), 0)
+      expect(await page.getByRole('listbox').count()).toBe(0)
       await page.waitForFunction(
         () =>
           document.querySelector('#pg-version')?.textContent?.trim() ===
           'Godot 4.6',
       )
-      assert.equal((await version.innerText()).trim(), 'Godot 4.6')
+      expect((await version.innerText()).trim()).toBe('Godot 4.6')
       const config = JSON.parse(
         await downloadText(page, 'Export configuration'),
       )
-      assert.equal(config.language.godotVersion, '4.6')
+
+      expect(config.language.godotVersion).toBe('4.6')
     })
 
     test('config changes affect exact output and export valid settings', async () => {
@@ -223,25 +228,26 @@ describe(
       await selectOption(page, 'Line ending', 'CRLF')
       await waitForOutput(page)
       const output = await downloadText(page, 'Download output')
-      assert.match(output, /\r\n {2}var items = \[\r\n {4}1,/)
-      assert.equal(output.endsWith('\n'), false)
+
+      expect(output).toMatch(/\r\n {2}var items = \[\r\n {4}1,/)
+      expect(output.endsWith('\n')).toBe(false)
       const config = JSON.parse(
         await downloadText(page, 'Export configuration'),
       )
-      assert.equal(config.schemaVersion, 1)
-      assert.equal(config.format.indentWidth, 2)
-      assert.equal(config.format.finalNewline, false)
-      assert.equal(config.format.blankLinesAroundDefinitions, 'preserve')
+
+      expect(config.schemaVersion).toBe(1)
+      expect(config.format.indentWidth).toBe(2)
+      expect(config.format.finalNewline).toBe(false)
+      expect(config.format.blankLinesAroundDefinitions).toBe('preserve')
       await page.getByRole('button', { name: 'Reset options' }).click()
       await waitForOutput(page)
-      assert.equal(
+      expect(
         (
           await page
             .getByRole('combobox', { name: 'Indent style', exact: true })
             .innerText()
         ).trim(),
-        'Tabs',
-      )
+      ).toBe('Tabs')
     })
 
     test('every example formats, including protected regions', async () => {
@@ -252,21 +258,21 @@ describe(
       ]) {
         await selectOption(page, 'Choose example', example)
         await waitForOutput(page)
-        assert.equal(
-          await page.getByTestId('format-status').innerText(),
+        expect(await page.getByTestId('format-status').innerText()).toBe(
           'Formatted successfully',
         )
         const output = await downloadText(page, 'Download output')
+
         if (example === 'Comments & protected regions')
-          assert.ok(output.includes('\t[1,  2,  3],\n\t[10, 20, 30],'))
+          expect(output).toContain('\t[1,  2,  3],\n\t[10, 20, 30],')
       }
+
       await page.getByRole('button', { name: 'Settings', exact: true }).click()
-      assert.equal(
+      expect(
         await page
           .getByRole('complementary', { name: 'Formatter settings' })
           .count(),
-        0,
-      )
+      ).toBe(0)
       await page.getByRole('button', { name: 'Settings', exact: true }).click()
     })
 
@@ -276,8 +282,7 @@ describe(
       await page.waitForURL(`${origin}/zh/playground`)
       await page.getByRole('main', { name: 'GDScript 演练场' }).waitFor()
       await waitForOutput(page)
-      assert.equal(
-        await page.getByTestId('format-status').innerText(),
+      expect(await page.getByTestId('format-status').innerText()).toBe(
         '格式化完成',
       )
       await page
@@ -290,8 +295,9 @@ describe(
       await selectOption(page, '数组布局', '多行')
       await waitForOutput(page)
       const config = JSON.parse(await downloadText(page, '导出配置'))
-      assert.equal(config.format.indentStyle, 'space')
-      assert.equal(config.format.arrayLayout, 'multiline')
+
+      expect(config.format.indentStyle).toBe('space')
+      expect(config.format.arrayLayout).toBe('multiline')
       await page.getByRole('button', { name: '切换语言' }).click()
       await page.getByRole('link', { name: 'English', exact: true }).click()
       await page.waitForURL(`${origin}/playground`)
@@ -300,8 +306,7 @@ describe(
       await page
         .getByRole('button', { name: 'Settings', exact: true })
         .waitFor()
-      assert.equal(
-        await page.getByTestId('format-status').innerText(),
+      expect(await page.getByTestId('format-status').innerText()).toBe(
         'Formatted successfully',
       )
     })
@@ -315,17 +320,17 @@ describe(
       await waitForOutput(page)
       await selectOption(page, 'Godot 语言版本', 'Godot 4.5')
       await waitForOutput(page)
-      assert.equal(await page.locator('.VPSidebar:visible').count(), 0)
-      assert.equal(
+      expect(await page.locator('.VPSidebar:visible').count()).toBe(0)
+      expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
-        true,
-      )
+      ).toBe(true)
       const input = await page.locator('[data-editor="source"]').boundingBox()
       const output = await page.locator('[data-editor="output"]').boundingBox()
-      assert.ok(input && output && output.y >= input.y + input.height)
-      assert.match(await downloadText(page, '下载结果'), /extends Node/)
+
+      assert.isOk(input && output && output.y >= input.y + input.height)
+      expect(await downloadText(page, '下载结果')).toMatch(/extends Node/)
     })
 
     test('worker load failure is localized and gives a working retry action', async () => {
@@ -345,16 +350,15 @@ describe(
       ]) {
         await page.route('**/formatter.worker-*.js', route => route.abort())
         await page.goto(`${origin}${locale.path}`)
-        await page.getByRole('button', { name: locale.retry }).waitFor()
-        assert.ok(
-          (await page.getByRole('alert').innerText()).includes(locale.error),
-        )
-        assert.equal(
+        const retry = page.getByRole('button', { name: locale.retry })
+        const alert = page.getByRole('alert').filter({ has: retry })
+
+        expect(await alert.innerText()).toContain(locale.error)
+        expect(
           await page.getByRole('button', { name: locale.copy }).isDisabled(),
-          true,
-        )
+        ).toBe(true)
         await page.unroute('**/formatter.worker-*.js')
-        await page.getByRole('button', { name: locale.retry }).click()
+        await retry.click()
         await waitForOutput(page)
       }
     })

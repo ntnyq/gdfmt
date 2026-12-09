@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { assert, expect, test } from 'vitest'
 import {
   confirmRegistryWrite,
   registryJson,
@@ -12,40 +11,41 @@ test('published versions use package metadata and only a real 404 proves an unli
   const requests: string[] = []
   const fetcher: typeof fetch = async input => {
     requests.push(String(input))
+
     if (String(input).endsWith('/1.0.0'))
       return new Response('{}', { status: 404 })
+
     return new Response(JSON.stringify({ versions: { '0.9.0': version } }))
   }
-  assert.deepEqual(
+
+  expect(
     await npmVersion('@scope/package', '0.9.0', undefined, fetcher),
-    version,
-  )
-  assert.equal(requests.length, 1)
+  ).toStrictEqual(version)
+  expect(requests.length).toBe(1)
   requests.length = 0
-  assert.equal(
-    await npmVersion('@scope/package', '1.0.0', undefined, fetcher),
+  expect(await npmVersion('@scope/package', '1.0.0', undefined, fetcher)).toBe(
     undefined,
   )
-  assert.equal(requests.length, 2)
-  assert.ok(requests[1].endsWith('/1.0.0'))
+  expect(requests.length).toBe(2)
+  assert.isOk(requests[1].endsWith('/1.0.0'))
   const delayedIndex: typeof fetch = async input =>
     new Response(
       JSON.stringify(
         String(input).endsWith('/1.0.0') ? version : { versions: {} },
       ),
     )
-  assert.deepEqual(
+
+  expect(
     await npmVersion('@scope/package', '1.0.0', undefined, delayedIndex),
-    version,
-  )
+  ).toStrictEqual(version)
   const delayedPackage: typeof fetch = async input =>
     String(input).endsWith('/1.0.0')
       ? new Response(JSON.stringify(version))
       : new Response('{}', { status: 404 })
-  assert.deepEqual(
+
+  expect(
     await npmVersion('@scope/package', '1.0.0', undefined, delayedPackage),
-    version,
-  )
+  ).toStrictEqual(version)
 })
 
 test('registry reads back off on transient failures, then validate the successful response', async () => {
@@ -60,38 +60,42 @@ test('registry reads back off on transient failures, then validate the successfu
         headers: { 'retry-after': '2' },
       })
     if (attempts === 3) return new Response('{}', { status: 503 })
+
     return new Response('{"name":"fixture"}')
   }
-  assert.deepEqual(
+
+  expect(
     await registryJson('https://example.invalid', fetcher, async delay => {
       delays.push(delay)
     }),
-    { name: 'fixture' },
-  )
-  assert.equal(attempts, 4)
-  assert.deepEqual(delays, [1_000, 2_000, 4_000])
+  ).toStrictEqual({ name: 'fixture' })
+  expect(attempts).toBe(4)
+  expect(delays).toStrictEqual([1_000, 2_000, 4_000])
+
   for (const status of [401, 403, 404, 500]) {
     let reads = 0
     const failed: typeof fetch = async () => {
       reads++
+
       return new Response('{}', { status })
     }
+
     if (status === 404)
-      assert.equal(
+      expect(
         await registryJson('https://example.invalid', failed, async () => {}),
-        undefined,
-      )
+      ).toBe(undefined)
     else
-      await assert.rejects(
-        () => registryJson('https://example.invalid', failed, async () => {}),
-        /registry request failed/,
-      )
-    assert.equal(reads, status === 500 ? 4 : 1)
+      await expect(
+        registryJson('https://example.invalid', failed, async () => {}),
+      ).rejects.toThrow(/registry request failed/)
+
+    expect(reads).toBe(status === 500 ? 4 : 1)
   }
 })
 
 test('ambiguous writes are reconciled without ever repeating the write', async () => {
   let writes = 0
+
   await confirmRegistryWrite(
     () => {
       writes++
@@ -99,38 +103,35 @@ test('ambiguous writes are reconciled without ever repeating the write', async (
     },
     async () => {},
   )
-  assert.equal(writes, 1)
-  await assert.rejects(
-    () =>
-      confirmRegistryWrite(
-        () => {
-          writes++
-          throw new Error('upload rejected')
-        },
-        async () => {
-          throw new Error('bytes not confirmed')
-        },
-      ),
-    AggregateError,
-  )
-  assert.equal(writes, 2)
-  await assert.rejects(
-    () =>
-      confirmRegistryWrite(
-        () => {
-          writes++
-        },
-        async () => {
-          throw new Error('integrity conflict')
-        },
-      ),
-    /integrity conflict/,
-  )
-  assert.equal(writes, 3)
+  expect(writes).toBe(1)
+  await expect(
+    confirmRegistryWrite(
+      () => {
+        writes++
+        throw new Error('upload rejected')
+      },
+      async () => {
+        throw new Error('bytes not confirmed')
+      },
+    ),
+  ).rejects.toThrow(AggregateError)
+  expect(writes).toBe(2)
+  await expect(
+    confirmRegistryWrite(
+      () => {
+        writes++
+      },
+      async () => {
+        throw new Error('integrity conflict')
+      },
+    ),
+  ).rejects.toThrow(/integrity conflict/)
+  expect(writes).toBe(3)
 })
 
 test('asynchronous write failures are awaited and reconciled exactly once', async () => {
   const events: string[] = []
+
   await confirmRegistryWrite(
     async () => {
       await Promise.resolve()
@@ -138,11 +139,11 @@ test('asynchronous write failures are awaited and reconciled exactly once', asyn
       throw new Error('request timed out after submission')
     },
     async () => {
-      assert.deepEqual(events, ['write'])
+      expect(events).toStrictEqual(['write'])
       events.push('confirm')
     },
   )
-  assert.deepEqual(events, ['write', 'confirm'])
+  expect(events).toStrictEqual(['write', 'confirm'])
 })
 
 test('an overall registry deadline aborts a pending response body without retrying', async () => {
@@ -152,9 +153,11 @@ test('an overall registry deadline aborts a pending response body without retryi
     30,
   )
   let attempts = 0
+
   try {
     const fetcher: typeof fetch = async (_input, options) => {
       attempts++
+
       return new Response(
         new ReadableStream({
           start(stream) {
@@ -167,17 +170,16 @@ test('an overall registry deadline aborts a pending response body without retryi
         }),
       )
     }
-    await assert.rejects(
-      () =>
-        registryJson(
-          'https://example.invalid/body',
-          fetcher,
-          async () => assert.fail('deadline must not retry'),
-          controller.signal,
-        ),
-      /Registry deadline exceeded/,
-    )
-    assert.equal(attempts, 1)
+
+    await expect(
+      registryJson(
+        'https://example.invalid/body',
+        fetcher,
+        async () => assert.fail('deadline must not retry'),
+        controller.signal,
+      ),
+    ).rejects.toThrow(/Registry deadline exceeded/)
+    expect(attempts).toBe(1)
   } finally {
     clearTimeout(timer)
   }
@@ -186,9 +188,11 @@ test('an overall registry deadline aborts a pending response body without retryi
 test('npm install tolerates delayed metadata but fails immediately on authentication and other errors', async () => {
   let attempts = 0
   const delays: number[] = []
+
   await waitForNpmInstall(
     () => {
       attempts++
+
       if (attempts < 3)
         throw Object.assign(new Error('install index has not caught up'), {
           stderr: Buffer.from(
@@ -200,42 +204,42 @@ test('npm install tolerates delayed metadata but fails immediately on authentica
       delays.push(delay)
     },
   )
-  assert.equal(attempts, 3)
-  assert.deepEqual(delays, [5_000, 5_000])
+  expect(attempts).toBe(3)
+  expect(delays).toStrictEqual([5_000, 5_000])
+
   for (const code of ['E401', 'E403', 'EINTEGRITY', 'ECONNRESET']) {
     let reads = 0
     const original = Object.assign(new Error(code), {
       stderr: `npm error code ${code}\n`,
     })
-    await assert.rejects(
-      () =>
-        waitForNpmInstall(
-          () => {
-            reads++
-            throw original
-          },
-          async () => {
-            assert.fail('unexpected retry')
-          },
-        ),
-      error => error === original,
-    )
-    assert.equal(reads, 1)
+
+    await expect(
+      waitForNpmInstall(
+        () => {
+          reads++
+          throw original
+        },
+        async () => {
+          assert.fail('unexpected retry')
+        },
+      ),
+    ).rejects.toBe(original)
+    expect(reads).toBe(1)
   }
+
   let exhausted = 0
   const original = Object.assign(new Error('still missing'), {
     stderr: 'npm error code ETARGET\n',
   })
-  await assert.rejects(
-    () =>
-      waitForNpmInstall(
-        () => {
-          exhausted++
-          throw original
-        },
-        async () => {},
-      ),
-    error => error === original,
-  )
-  assert.equal(exhausted, 120)
+
+  await expect(
+    waitForNpmInstall(
+      () => {
+        exhausted++
+        throw original
+      },
+      async () => {},
+    ),
+  ).rejects.toBe(original)
+  expect(exhausted).toBe(120)
 })

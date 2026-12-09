@@ -58,7 +58,9 @@ export async function build(): Promise<BuildResult> {
     )?.[1]
   const target = targets.find(item => item.triple === triple)
   if (!target) throw new Error(`unsupported build target: ${triple}`)
+
   const versions = Object.values(metadata.optionalDependencies)
+
   if (
     versions.length !== targets.length ||
     versions.some(version => version !== metadata.version) ||
@@ -74,7 +76,9 @@ export async function build(): Promise<BuildResult> {
       'root and platform package versions/targets must match exactly',
     )
   }
+
   const cargo = await readFile(join(root, 'Cargo.toml'), 'utf8')
+
   if (!cargo.includes(`version = "${metadata.version}"`))
     throw new Error('Cargo/npm version mismatch')
 
@@ -98,6 +102,7 @@ export async function build(): Promise<BuildResult> {
         ? 'libgdfmt_napi.dylib'
         : 'libgdfmt_napi.so'
   const nativeRoot = join(outputRoot, target.id)
+
   await rm(nativeRoot, { recursive: true, force: true })
   await mkdir(nativeRoot, { recursive: true })
   await copyFile(join(cargoOutput, nativeName), join(nativeRoot, 'gdfmt.node'))
@@ -123,6 +128,7 @@ export async function build(): Promise<BuildResult> {
       2,
     )}\n`,
   )
+
   for (const directory of [packageRoot, nativeRoot]) {
     await copyFile(join(root, 'LICENSE'), join(directory, 'LICENSE'))
     await copyFile(
@@ -130,11 +136,13 @@ export async function build(): Promise<BuildResult> {
       join(directory, 'LICENSE-THIRD-PARTY'),
     )
   }
+
   await writeFile(
     join(nativeRoot, 'README.md'),
     `# @gdfmt/${target.id}\n\nNative binary for gdfmt ${metadata.version}. Install the gdfmt root package.\n`,
   )
   const dist = join(packageRoot, 'dist')
+
   await rm(dist, { recursive: true, force: true })
   await cp(join(packageRoot, 'src'), dist, { recursive: true })
   await copyFile(join(dist, 'index.d.cts'), join(dist, 'index.d.mts'))
@@ -146,6 +154,7 @@ export async function build(): Promise<BuildResult> {
   console.log(
     `Prepared ${metadata.name}@${metadata.version} and @gdfmt/${target.id}; no publication performed.`,
   )
+
   return {
     target,
     nativeRoot,

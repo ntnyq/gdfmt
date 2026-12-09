@@ -24,6 +24,7 @@ const options: TextOptions = {
 const result: FormatResult = formatSync('var x=1\n', options)
 const pending: Promise<FormatResult> = format('var x=1\n', options)
 const diagnostics: Diagnostic[] = result.diagnostics
+
 resolveConfigSync('virtual.gd').config.format.lineWidth satisfies number
 resolveConfig('virtual.gd').then(value => value.ignored satisfies boolean)
 void pending

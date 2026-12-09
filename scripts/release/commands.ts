@@ -29,6 +29,7 @@ export async function runReleaseCommand(
     timeoutMs = NPM_COMMAND_TIMEOUT_MS,
     heartbeatMs = 15_000,
   } = options
+
   assert.ok(
     Number.isSafeInteger(timeoutMs) && timeoutMs > 0,
     'expected a positive command timeout',
@@ -38,6 +39,7 @@ export async function runReleaseCommand(
     'expected a positive heartbeat interval',
   )
   const started = Date.now()
+
   logReleaseProgress(`Starting ${label} (timeout ${timeoutMs}ms)`)
   const child = spawn(executable, args, {
     cwd,
@@ -53,6 +55,7 @@ export async function runReleaseCommand(
       `Still running ${label} (${Math.round((Date.now() - started) / 1000)}s elapsed; limit ${timeoutMs}ms)`,
     )
   }, heartbeatMs)
+
   try {
     const stdout = await new Promise<string>((resolve, reject) => {
       let output = ''
@@ -73,6 +76,7 @@ export async function runReleaseCommand(
           child.kill('SIGKILL')
         }
       }
+
       child.stdout
         ?.setEncoding('utf8')
         .on('data', (chunk: string) => appendOutput('stdout', chunk))
@@ -93,10 +97,13 @@ export async function runReleaseCommand(
         } else resolve(output)
       })
     })
+
     logReleaseProgress(`Completed ${label} (${Date.now() - started}ms)`)
+
     return stdout
   } catch (error) {
     logReleaseProgress(`Failed ${label} (${Date.now() - started}ms)`)
+
     if (hasTimedOut) {
       throw new Error(
         `${label} timed out after ${timeoutMs}ms; confirm registry state before retrying a write`,

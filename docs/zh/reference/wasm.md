@@ -17,7 +17,7 @@ if (result.output !== null) console.log(result.output)
 Rust。`latest` 正式通道会移动，需要可复现构建时固定精确版本或提交 lockfile。
 
 从仓库源码构建时，先运行 `pnpm install --frozen-lockfile`，再运行
-`pnpm build:wasm`。构建需要 Node 22.x 的 22.13+ 或 Node 24.x、仓库声明的 pnpm
+`pnpm build:wasm`。构建需要 Node 22.x 的 22.13+、Node 24.x 或 Node 26.x、仓库声明的 pnpm
 版本、`wasm-pack` 和 `wasm32-unknown-unknown` Rust 目标，详见
 [构建准备](https://github.com/ntnyq/gdfmt/blob/main/CONTRIBUTING.md#wasm-and-editors)。
 

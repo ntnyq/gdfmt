@@ -13,6 +13,7 @@ export class TestFileSystem implements vscode.FileSystemProvider {
     const entered = new Promise<void>(done => {
       this.held = { path, entered: done, wait }
     })
+
     return { entered, release }
   }
   readonly onDidChangeFile = this.changes.event
@@ -22,6 +23,7 @@ export class TestFileSystem implements vscode.FileSystemProvider {
   stat(uri: vscode.Uri): vscode.FileStat {
     const data = this.entries.get(uri.path)
     if (data === undefined) throw vscode.FileSystemError.FileNotFound(uri)
+
     return {
       type: data === null ? vscode.FileType.Directory : vscode.FileType.File,
       ctime: 0,
@@ -33,17 +35,21 @@ export class TestFileSystem implements vscode.FileSystemProvider {
     const data = this.entries.get(uri.path)
     if (data === undefined) throw vscode.FileSystemError.FileNotFound(uri)
     if (data === null) throw vscode.FileSystemError.FileIsADirectory(uri)
+
     const held = this.held
+
     if (held?.path === uri.path) {
       this.held = undefined
       held.entered()
       await held.wait
     }
+
     return data.slice()
   }
   readDirectory(uri: vscode.Uri): [string, vscode.FileType][] {
     this.stat(uri)
     const prefix = uri.path.replace(/\/$/, '') + '/'
+
     return [...this.entries]
       .filter(
         ([path]) =>
@@ -68,10 +74,12 @@ export class TestFileSystem implements vscode.FileSystemProvider {
     options: { create: boolean; overwrite: boolean },
   ): void {
     const exists = this.entries.has(uri.path)
+
     if (exists && !options.overwrite)
       throw vscode.FileSystemError.FileExists(uri)
     if (!exists && !options.create)
       throw vscode.FileSystemError.FileNotFound(uri)
+
     this.stat(vscode.Uri.joinPath(uri, '..'))
     this.entries.set(uri.path, content.slice())
     this.changes.fire([
@@ -85,9 +93,11 @@ export class TestFileSystem implements vscode.FileSystemProvider {
   }
   delete(uri: vscode.Uri): void {
     this.stat(uri)
+
     for (const path of this.entries.keys())
       if (path === uri.path || path.startsWith(uri.path + '/'))
         this.entries.delete(path)
+
     this.changes.fire([{ type: vscode.FileChangeType.Deleted, uri }])
   }
   rename(
@@ -96,14 +106,17 @@ export class TestFileSystem implements vscode.FileSystemProvider {
     options: { overwrite: boolean },
   ): void {
     this.stat(oldUri)
+
     if (this.entries.has(newUri.path) && !options.overwrite)
       throw vscode.FileSystemError.FileExists(newUri)
-    for (const [path, data] of [...this.entries]) {
+
+    for (const [path, data] of Array.from(this.entries)) {
       if (path === oldUri.path || path.startsWith(oldUri.path + '/')) {
         this.entries.set(newUri.path + path.slice(oldUri.path.length), data)
         this.entries.delete(path)
       }
     }
+
     this.changes.fire([
       { type: vscode.FileChangeType.Deleted, uri: oldUri },
       { type: vscode.FileChangeType.Created, uri: newUri },

@@ -129,22 +129,26 @@ function readObject(value: unknown): Record<string, unknown> {
     value && typeof value === 'object' && !Array.isArray(value),
     'expected an object',
   )
+
   return Object.fromEntries(Object.entries(value))
 }
 
 function readString(value: unknown): string {
   assert.equal(typeof value, 'string', 'expected a string')
   assert.ok(typeof value === 'string')
+
   return value
 }
 
 function readStrings(value: unknown): string[] {
   assert.ok(Array.isArray(value), 'expected a string array')
+
   return value.map(readString)
 }
 
 function parseRejection(value: unknown): GdtoolkitRejection {
   const diagnostic = readObject(value)
+
   assert.ok(
     Number.isInteger(diagnostic.line) && typeof diagnostic.line === 'number',
   )
@@ -152,6 +156,7 @@ function parseRejection(value: unknown): GdtoolkitRejection {
     Number.isInteger(diagnostic.column) &&
       typeof diagnostic.column === 'number',
   )
+
   return {
     exception: readString(diagnostic.exception),
     message: readString(diagnostic.message),
@@ -165,14 +170,17 @@ function parseRejection(value: unknown): GdtoolkitRejection {
 export function parseProject(value: unknown): Project {
   const project = readObject(value)
   const id = readString(project.id)
+
   assert.match(id, /^[a-z0-9-]+$/, 'invalid project id')
   const repository = readString(project.repository)
+
   assert.match(
     repository,
     /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/,
     'expected a GitHub repository',
   )
   const commit = readString(project.commit)
+
   assert.match(commit, /^[a-f0-9]{40}$/, 'expected a pinned commit')
   assert.ok(
     Array.isArray(project.files) && project.files.length > 0,
@@ -181,6 +189,7 @@ export function parseProject(value: unknown): Project {
   const files = project.files.map(entry => {
     const file = readObject(entry)
     const path = readString(file.path)
+
     assert.ok(
       !isAbsolute(path) &&
         !win32.isAbsolute(path) &&
@@ -188,9 +197,12 @@ export function parseProject(value: unknown): Project {
       `invalid source path: ${path}`,
     )
     const sha256 = readString(file.sha256)
+
     assert.match(sha256, /^[a-f0-9]{64}$/, 'expected a source SHA-256')
+
     return { path, sha256 }
   })
+
   assert.equal(
     new Set(files.map(file => file.path)).size,
     files.length,
@@ -200,6 +212,7 @@ export function parseProject(value: unknown): Project {
     Object.entries(readObject(project.sourceRejections ?? {})).map(
       ([path, entry]) => {
         const rejection = readObject(entry)
+
         return [
           path,
           {
@@ -218,6 +231,7 @@ export function parseProject(value: unknown): Project {
   const scripts = new Set(
     files.filter(file => file.path.endsWith('.gd')).map(file => file.path),
   )
+
   for (const [field, rejections] of Object.entries({
     sourceRejections,
     gdtoolkitRejections,
@@ -225,6 +239,7 @@ export function parseProject(value: unknown): Project {
     for (const path of Object.keys(rejections))
       assert.ok(scripts.has(path), `unknown ${field} script: ${id}/${path}`)
   }
+
   return {
     id,
     repository,
@@ -251,11 +266,13 @@ export async function prepare(
 ): Promise<Record<string, string>> {
   const directory = resolve(cache, 'sources', project.id)
   const files: Record<string, string> = {}
+
   // Bound network concurrency while checking every pinned license and script.
   for (let offset = 0; offset < project.files.length; offset += 8) {
     await Promise.all(
       project.files.slice(offset, offset + 8).map(async entry => {
         const path = resolve(directory, entry.path)
+
         if (!existsSync(path)) {
           assert.ok(
             shouldFetch,
@@ -265,8 +282,10 @@ export async function prepare(
           const response = await fetch(url, {
             signal: AbortSignal.timeout(30_000),
           })
+
           assert.ok(response.ok, `download failed (${response.status}): ${url}`)
           const downloaded = new Uint8Array(await response.arrayBuffer())
+
           assert.equal(
             digest(downloaded),
             entry.sha256,
@@ -275,7 +294,9 @@ export async function prepare(
           await mkdir(dirname(path), { recursive: true })
           await writeFile(path, downloaded)
         }
+
         const source = await readFile(path)
+
         assert.equal(
           digest(source),
           entry.sha256,
@@ -288,10 +309,12 @@ export async function prepare(
       }),
     )
   }
+
   const found = (await readdir(directory, { recursive: true }))
     .filter(path => path.endsWith('.gd'))
     .map(path => path.split(sep).join('/'))
     .sort()
+
   assert.deepEqual(
     found,
     project.files
@@ -300,11 +323,13 @@ export async function prepare(
       .sort(),
     `script inventory mismatch: ${project.id}`,
   )
+
   return files
 }
 
 function parseFacts(value: unknown): TokenFacts {
   const facts = readObject(value)
+
   return {
     tokens: readStrings(facts.tokens),
     strings: readStrings(facts.strings),
@@ -324,15 +349,19 @@ export function compareWithGdtoolkit(
     maxBuffer: 64 * 1024 * 1024,
     timeout: 120_000,
   })
+
   assert.ifError(result.error)
   assert.equal(result.status, 0, `gdtoolkit bridge failed:\n${result.stderr}`)
   const comparisons: unknown = JSON.parse(result.stdout)
+
   assert.ok(
     Array.isArray(comparisons) && comparisons.length === cases.length,
     'incomplete gdtoolkit report',
   )
+
   return comparisons.map(entry => {
     const comparison = readObject(entry)
+
     return {
       output: comparison.output === null ? null : readString(comparison.output),
       rejection:
@@ -352,8 +381,10 @@ export function checkGdtoolkitRejection(
 ): void {
   if (actual !== null) {
     assert.deepEqual(actual, expected, 'unexpected gdtoolkit rejection')
+
     return
   }
+
   assert.equal(
     expected,
     undefined,
@@ -365,6 +396,7 @@ function normalizeInnerClassExtends(tokens: readonly string[]): string[] {
   const normalized = [...tokens]
   const isIdentifier = (token: string | undefined): boolean =>
     token !== undefined && /^[\p{L}_][\p{L}\p{N}_]*$/u.test(token)
+
   for (let index = 0; index < normalized.length; index++) {
     if (
       normalized[index] !== 'class' ||
@@ -374,14 +406,18 @@ function normalizeInnerClassExtends(tokens: readonly string[]): string[] {
       !isIdentifier(normalized[index + 4])
     )
       continue
+
     let end = index + 5
+
     while (normalized[end] === '.' && isIdentifier(normalized[end + 1]))
       end += 2
+
     // Only move the class-header colon past its base type; retain body colons.
     normalized.splice(index + 2, 1)
     normalized.splice(end - 1, 0, ':')
     index = end - 1
   }
+
   return normalized
 }
 
@@ -396,11 +432,14 @@ export function classify(
   after: TokenFacts,
 ): string[] {
   if (left === right) return ['identical']
+
   const categories = new Set(['layout'])
+
   if (!isDeepStrictEqual(before.tokens, after.tokens)) {
     const punctuation = new Set(['(', ')', ',', ';'])
     const withoutPunctuation = (tokens: string[]): string[] =>
       tokens.filter(token => !punctuation.has(token))
+
     if (
       !isDeepStrictEqual(
         withoutPunctuation(before.tokens),
@@ -414,6 +453,7 @@ export function classify(
       )
       categories.add('inner-class-extends')
     }
+
     categories.add('parentheses-commas-semicolons')
   }
   if (!isDeepStrictEqual(before.strings, after.strings))
@@ -421,6 +461,7 @@ export function classify(
   if (!isDeepStrictEqual(before.comments, after.comments)) {
     const trimComments = (comments: string[]): string[] =>
       comments.map(comment => comment.replace(/[ \t]+$/, ''))
+
     assert.deepEqual(
       trimComments(before.comments),
       trimComments(after.comments),
@@ -428,6 +469,7 @@ export function classify(
     )
     categories.add('comment-trailing-whitespace')
   }
+
   return [...categories].sort()
 }
 
@@ -437,14 +479,19 @@ async function writeDiff(
   right: string,
 ): Promise<void> {
   await mkdir(dirname(path), { recursive: true })
+
   if (left === right) {
     await writeFile(path, '')
+
     return
   }
+
   const directory = await mkdtemp(resolve(tmpdir(), 'gdfmt-project-diff-'))
+
   try {
     const before = resolve(directory, 'gdtoolkit.gd')
     const after = resolve(directory, 'gdfmt.gd')
+
     await writeFile(before, left)
     await writeFile(after, right)
     const result = spawnSync(
@@ -463,6 +510,7 @@ async function writeDiff(
       ],
       { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 },
     )
+
     assert.ifError(result.error)
     assert.equal(
       result.status,
@@ -470,6 +518,7 @@ async function writeDiff(
       `could not generate comparison diff: ${result.stderr}`,
     )
     const hunk = result.stdout.indexOf('@@ ')
+
     assert.ok(hunk >= 0, 'missing comparison diff hunks')
     await writeFile(
       path,
@@ -486,6 +535,7 @@ async function checkRejection(
   expected: string,
 ): Promise<{ exitCode: number; stdout: string; stderr: string }> {
   const directory = await mkdtemp(resolve(tmpdir(), 'gdfmt-project-rejection-'))
+
   try {
     await writeFile(resolve(directory, 'project.godot'), 'config_version=5\n')
     await writeFile(resolve(directory, 'case.gd'), source)
@@ -501,16 +551,19 @@ async function checkRejection(
       ],
       { encoding: 'utf8', timeout: 15_000 },
     )
+
     assert.ifError(result.error)
     assert.ok(
       result.status === 0 || result.status === 1,
       `unexpected engine exit: ${result.status}`,
     )
     const log = result.stdout + result.stderr
+
     assert.ok(
       log.includes(expected) && log.includes('Failed to load script'),
       `source rejection no longer matches pinned engine: ${log}`,
     )
+
     return {
       exitCode: result.status,
       stdout: result.stdout,
@@ -526,8 +579,10 @@ function parseLayoutCases(value: unknown, inputs: TrialInput[]): LayoutCase[] {
     Array.isArray(value) && value.length === inputs.length,
     'incomplete formatter report',
   )
+
   return value.map((entry, index) => {
     const record = readObject(entry)
+
     assert.deepEqual(
       record.input,
       inputs[index],
@@ -541,18 +596,22 @@ function parseLayoutCases(value: unknown, inputs: TrialInput[]): LayoutCase[] {
       Array.isArray(record.layouts) && record.layouts.length === 4,
       'incomplete layout matrix',
     )
+
     return {
       input: inputs[index],
       sourceRejected: inputs[index].expectedDiagnostics.length > 0,
       layouts: record.layouts.map(entry => {
         const layout = readObject(entry)
+
         assert.equal(layout.passed, true, 'formatter invariant gate failed')
         const output = layout.output === null ? null : readString(layout.output)
+
         assert.equal(
           output === null,
           inputs[index].expectedDiagnostics.length > 0,
           'unexpected source rejection',
         )
+
         return { passed: true, output }
       }),
     }
@@ -570,12 +629,15 @@ async function main(): Promise<void> {
       'record-review': { type: 'boolean', default: false },
     },
   })
+
   if (values.help) {
     console.log(
       'Usage: pnpm trials --godot <pinned binary> [--fetch] [--cache <directory>] [--python <interpreter>] [--record-review]',
     )
+
     return
   }
+
   assert.ok(values.godot, 'project trials require --godot <pinned binary>')
   const cache = resolve(
     values.cache ?? resolve(repositoryRoot, 'target/project-trials'),
@@ -590,14 +652,17 @@ async function main(): Promise<void> {
       ),
   )
   const requirements = resolve(trialDirectory, 'requirements.txt')
+
   compareWithGdtoolkit(python, requirements, [])
   const manifestPath = resolve(trialDirectory, 'manifest.json')
   const manifestBytes = await readFile(manifestPath)
   const manifest = readObject(JSON.parse(manifestBytes.toString('utf8')))
+
   assert.equal(manifest.schemaVersion, 1)
   assert.equal(manifest.gdtoolkit, '4.5.0')
   assert.ok(Array.isArray(manifest.projects) && manifest.projects.length > 0)
   const projects = manifest.projects.map(parseProject)
+
   assert.equal(
     new Set(projects.map(project => project.id)).size,
     projects.length,
@@ -611,18 +676,22 @@ async function main(): Promise<void> {
       ),
     ),
   ).engines
+
   assert.ok(Array.isArray(engines))
   const pin = engines
     .map(readObject)
     .find(engine => engine.languageVersion === '4.7')
+
   assert.ok(pin, 'missing Godot 4.7 engine pin')
   const engine = spawnSync(binary, ['--version'], {
     encoding: 'utf8',
     timeout: 15_000,
   })
+
   assert.ifError(engine.error)
   assert.equal(engine.status, 0, engine.stderr)
   const version = engine.stdout.trim()
+
   assert.equal(version, pin.engineVersion, 'Godot version mismatch')
   const inputs: TrialInput[] = []
   const sourceRejections: Record<
@@ -630,22 +699,27 @@ async function main(): Promise<void> {
     Awaited<ReturnType<typeof checkRejection>>
   > = {}
   const gdtoolkitRejections: Record<string, GdtoolkitRejection> = {}
+
   for (const project of projects) {
     const files = await prepare(project, cache, values.fetch)
+
     for (const [name, diagnostic] of Object.entries(
       project.gdtoolkitRejections,
     ))
       gdtoolkitRejections[`${project.id}/${name}`] = diagnostic
     for (const name of Object.keys(files).sort()) {
       if (!name.endsWith('.gd')) continue
+
       const source = files[name]
       const rejection = project.sourceRejections[name]
+
       inputs.push({
         project: project.id,
         path: name,
         source,
         expectedDiagnostics: rejection?.diagnostics ?? [],
       })
+
       if (rejection)
         sourceRejections[`${project.id}/${name}`] = await checkRejection(
           binary,
@@ -654,6 +728,7 @@ async function main(): Promise<void> {
         )
     }
   }
+
   await writeJson(resolve(cache, 'inputs.json'), inputs)
   const gate = spawnSync(
     'cargo',
@@ -671,6 +746,7 @@ async function main(): Promise<void> {
     ],
     { cwd: repositoryRoot, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 },
   )
+
   assert.ifError(gate.error)
   assert.equal(
     gate.status,
@@ -699,14 +775,17 @@ async function main(): Promise<void> {
     }
   > = {}
   const comparisonReport = []
+
   for (const [index, entry] of cases.entries()) {
     const original = entry.input
     const key = `${original.project}/${original.path}`
     const comparison = comparisons[index]
+
     checkGdtoolkitRejection(comparison.rejection, gdtoolkitRejections[key])
     const output = entry.layouts[0].output
     const other = comparison.output
     let categories: string[]
+
     if (comparison.rejection !== null) {
       assert.notEqual(output, null, `both formatters rejected ${key}`)
       categories = ['gdtoolkit-rejected-gdfmt-accepted']
@@ -731,6 +810,7 @@ async function main(): Promise<void> {
         output,
       )
     }
+
     reviewed[key] = {
       gdfmtSha256: output === null ? null : digest(output),
       gdtoolkitSha256: other === null ? null : digest(other),
@@ -744,11 +824,13 @@ async function main(): Promise<void> {
       categories,
     })
   }
+
   const review = {
     schemaVersion: 1,
     manifestSha256: digest(manifestBytes),
     cases: reviewed,
   }
+
   await writeJson(resolve(cache, 'review-candidate.json'), review)
   await writeJson(resolve(cache, 'comparisons.json'), comparisonReport)
   const accepted = cases.filter(entry => !entry.sourceRejected)
@@ -777,8 +859,10 @@ async function main(): Promise<void> {
     ).length,
     unexplainedDifferences: 0,
   }
+
   await writeJson(resolve(cache, 'summary.json'), summary)
   const reviewPath = resolve(trialDirectory, 'reviewed.json')
+
   if (values['record-review']) await writeJson(reviewPath, review)
   else
     assert.deepEqual(
@@ -786,6 +870,7 @@ async function main(): Promise<void> {
       JSON.parse(await readFile(reviewPath, 'utf8')),
       `reviewed fingerprints changed; inspect ${resolve(cache, 'review-candidate.json')} and diffs before --record-review`,
     )
+
   console.log(
     JSON.stringify(
       {

@@ -45,7 +45,7 @@ gdfmt init              # Create .gdfmtrc.json
 The default command formats the current directory. A check exits with `1` for syntax errors or formatting differences, and `2` for configuration, argument or I/O failures.
 
 For the stable release, use `cargo install gdfmt_cli --version '=0.1.0' --locked`,
-or `pnpm add @gdfmt/gdfmt@latest` with Node 22.13+ on 22.x or Node 24.x.
+or `pnpm add @gdfmt/gdfmt@latest` with Node 22.13+ on 22.x, Node 24.x, or Node 26.x.
 The Cargo package is `gdfmt_cli`; both routes install the `gdfmt` command.
 See the [Node.js API](docs/reference/node.md) for library usage and supported native targets.
 
@@ -88,7 +88,7 @@ The browser package exposes `createFormatter()` from `@gdfmt/wasm`; see the
 `pnpm build:wasm` and `pnpm test:wasm`.
 
 `gdfmt --lsp` provides formatting over stdio. Build a native desktop extension
-with `pnpm package:vscode`, or a browser-only VSIX with `pnpm package:vscode:web`.
+with `pnpm -C editors/vscode package`, or a browser-only VSIX with `pnpm -C editors/vscode package:web`.
 Install `ntnyq.gdfmt` from Marketplace on desktop or Web and set
 `editor.defaultFormatter` to `ntnyq.gdfmt` for GDScript. Frozen matching VSIX files
 are also available; local Web VSIX installation is not

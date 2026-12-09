@@ -1,4 +1,6 @@
 src/**
+scripts/**
+tsdown*.config.mts
 tests/**
 node_modules/**
 tsconfig.json

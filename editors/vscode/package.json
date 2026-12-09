@@ -10,14 +10,36 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ntnyq/gdfmt"
+    "url": "git+https://github.com/ntnyq/gdfmt.git"
   },
   "publisher": "ntnyq",
   "main": "./dist/extension.cjs",
   "browser": "./dist/web/extension.js",
+  "scripts": {
+    "build": "tsdown --config-loader native --filter desktop",
+    "build:web": "tsdown --config-loader native --filter web-extension --filter web-worker",
+    "package": "node scripts/package.mts",
+    "package:web": "node scripts/package-web.mts",
+    "test": "vitest run scripts/desktop.test.mts",
+    "test:marketplace": "node scripts/test-marketplace.mts",
+    "test:web": "vitest run scripts/web.test.mts",
+    "test:web:unit": "vitest run tests/web",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck:web": "tsc --noEmit -p tsconfig.web.json"
+  },
   "dependencies": {
     "@gdfmt/wasm": "workspace:*",
-    "vscode-languageclient": "9.0.1"
+    "vscode-languageclient": "12.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/vscode": "1.146.0",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/test-web": "^0.0.81",
+    "@vscode/vsce": "^4.1.1",
+    "tsdown": "^0.23.9",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
   },
   "contributes": {
     "languages": [

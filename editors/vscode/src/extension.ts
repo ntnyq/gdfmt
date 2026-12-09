@@ -16,12 +16,15 @@ let stop: (() => Promise<void>) | undefined
 export async function activate(
   context: vscode.ExtensionContext,
 ): Promise<void> {
-  const output = vscode.window.createOutputChannel('gdfmt')
+  const output = vscode.window.createOutputChannel('gdfmt', { log: true })
+
   context.subscriptions.push(output)
+
   const sessions: ClientSession[] = []
   let operation = Promise.resolve()
   let disposed = false
   const coreVersion: unknown = context.extension.packageJSON.gdfmtVersion
+
   if (typeof coreVersion !== 'string')
     throw new Error('gdfmt version metadata is missing')
 
@@ -42,6 +45,7 @@ export async function activate(
       folder?.uri ?? null,
     )
     if (!settings.get<boolean>('enable', true)) return
+
     const selector: DocumentSelector = folder
       ? [
           {
@@ -56,6 +60,7 @@ export async function activate(
             ? [{ scheme: 'file', language: 'gdscript' }]
             : []),
         ]
+
     const server = await resolveServer(context, folder, version)
     const config = vscode.workspace.isTrusted
       ? settings.get<string>('configPath', '')
@@ -65,6 +70,7 @@ export async function activate(
         ? config
         : resolve(folder?.uri.fsPath ?? context.extensionPath, config)
       : undefined
+
     const watcher = folder
       ? vscode.workspace.createFileSystemWatcher(
           new vscode.RelativePattern(
@@ -93,14 +99,17 @@ export async function activate(
                 session.folder?.uri.toString() === owner?.uri.toString(),
             )
             if (!session?.client.isRunning()) return []
+
             const source = document.getText()
             const version = document.version
+
             try {
               const result = await session.client.sendRequest<unknown>(
                 'gdfmt/formatting',
                 { textDocument: { uri: document.uri.toString() } },
                 token,
               )
+
               if (
                 token.isCancellationRequested ||
                 document.isClosed ||
@@ -108,6 +117,7 @@ export async function activate(
                 !sessions.includes(session)
               )
                 return []
+
               if (
                 !result ||
                 typeof result !== 'object' ||
@@ -119,6 +129,7 @@ export async function activate(
                   result.lineEnding !== 'preserve')
               )
                 throw new Error('invalid formatter response')
+
               return result.output === null
                 ? []
                 : documentEdits(
@@ -130,15 +141,18 @@ export async function activate(
             } catch (error) {
               if (!token.isCancellationRequested) {
                 output.appendLine(String(error))
+
                 if (error instanceof UnsupportedLineEndingsError)
                   void vscode.window.showErrorMessage(`gdfmt: ${error.message}`)
               }
+
               return []
             }
           },
         },
       },
     )
+
     sessions.push({ client, folder, watcher })
     await client.start()
     output.appendLine(
@@ -152,12 +166,14 @@ export async function activate(
       .then(async () => {
         await stopClients()
         if (disposed) return
+
         // The extra client owns untitled documents; each workspace has its own
         // executable/configuration and runs in the workspace extension host.
         const folders: (vscode.WorkspaceFolder | undefined)[] = [
           ...(vscode.workspace.workspaceFolders ?? []),
           undefined,
         ]
+
         for (const folder of folders) {
           try {
             await startClient(folder)
@@ -167,6 +183,7 @@ export async function activate(
           }
         }
       })
+
     return operation
   }
 
@@ -186,11 +203,13 @@ export async function activate(
       if (event.affectsConfiguration('gdfmt')) void restart()
     }),
   )
+
   stop = async () => {
     disposed = true
     await operation
     await stopClients()
   }
+
   await restart()
 }
 

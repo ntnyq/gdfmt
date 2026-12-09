@@ -146,7 +146,7 @@ checks，避免 PR 等待已不存在的名称。通过分支保护/ruleset API 
 
 工作流名称只填写带扩展名的文件名。新配置可能默认只允许 staged publishing，本流程需要另外开启直接发布和 dist-tag 权限。新 Trusted Publisher 必须在 **两天内成功发布一个新版本**；重试时跳过已存在的版本不能完成这个验证，过期后需要重新创建配置。
 
-发布 job 固定使用 Node 24.0.0 和 `scripts/release/npm-compat.json` 中记录的 npm 版本（目前为 11.21.0），支持 OIDC 发布及 dist-tag 操作。执行前检查和临时 dist-tag 补丁都会拒绝其他 npm 版本，避免未验证的运行时开始写入；消费者矩阵继续覆盖 Node 22.13.0 和 24.0.0。OIDC 验证成功后，可以在 npm 包设置中启用要求 2FA 并禁止 token 发布。
+发布 job 固定使用 Node 24.0.0 和 `scripts/release/npm-compat.json` 中记录的 npm 版本（目前为 11.21.0），支持 OIDC 发布及 dist-tag 操作。执行前检查和临时 dist-tag 补丁都会拒绝其他 npm 版本，避免未验证的运行时开始写入；消费者矩阵覆盖 Node 22.13.0、24.0.0 和 26.0.0。OIDC 验证成功后，可以在 npm 包设置中启用要求 2FA 并禁止 token 发布。
 
 ## 首次发布
 
@@ -169,7 +169,7 @@ pnpm release:publish:crates
 pnpm release:publish:npm
 ```
 
-将示例 tag 替换为实际版本。`FREEZE_ATTEMPT` 填写成功冻结的运行次数，例如 `1`；后续只重试发布 job 不会改变该 artifact 名称。bundle 包含 `npm/`、`crates/` 和 `editors/`。`npm/release.json` 记录提交、源码干净状态、完整矩阵、待发布文件及 SHA-512 integrity；`crates/crates.json` 记录 8 个 Rust 归档对应的提交和 SHA-256，校验时还会核对归档内的 Cargo VCS 信息。每个平台选择 Node 24.0.0 job 的 tarball，Node 22.13.0 job 独立验证同一份主包；两个 Node job 生成的原生包不要求字节完全相同。
+将示例 tag 替换为实际版本。`FREEZE_ATTEMPT` 填写成功冻结的运行次数，例如 `1`；后续只重试发布 job 不会改变该 artifact 名称。bundle 包含 `npm/`、`crates/` 和 `editors/`。`npm/release.json` 记录提交、源码干净状态、完整矩阵、待发布文件及 SHA-512 integrity；`crates/crates.json` 记录 8 个 Rust 归档对应的提交和 SHA-256，校验时还会核对归档内的 Cargo VCS 信息。每个平台选择 Node 24.0.0 job 的 tarball，Node 22.13.0 和 26.0.0 job 独立验证同一份主包。矩阵中各 job 的主包必须字节一致。
 
 5. 确定开始首次实际发布时，使用固定的 npm 11.21.0，登录并显式执行。Node 24.0.0 最初自带的 npm 较旧，需要先升级：
 
@@ -299,7 +299,7 @@ rc.1 GitHub Release 已提供六份冻结 VSIX，扩展数字版本 `0.2.0`、�
 VSIX，不带预发布标记。本次未上传 Marketplace；后续上传前仍需重查 Gallery
 可用性，详见[发布报告](docs/zh/research/0.1.0-publication.md)。
 
-桌面 `pnpm test:vscode` 还会将 VSIX 安装到隔离临时配置，检查安装后扩展/核心版本、
+桌面 `pnpm -C editors/vscode test` 还会将 VSIX 安装到隔离临时配置，检查安装后扩展/核心版本、
 内置 server 字节并使用该 server 格式化 stdin。桌面冻结同时要求
 `installedVsixPassed: true` 和 Extension Host 验收；Alpine 保留原生 smoke 检查。
 
@@ -307,7 +307,7 @@ VSIX，不带预发布标记。本次未上传 Marketplace；后续上传前仍�
 
 同一工作流构建五个平台的 VSIX；冻结要求每个平台原生程序的版本检查，以及四个桌面平台的 Extension Host 验收。Alpine 仅进行原生程序 smoke check，因为 Electron 不支持 musl。Linux 桌面额外启用 Godot Tools 验证共存。`editors.json` 记录核心版本、数字扩展版本、提交和 SHA-512；GitHub Release 附加冻结后的 VSIX。流程不会发布到 VS Code Marketplace。
 
-`hosts.yml` 还使用同一 WASM 包构建独立的纯浏览器 Web VSIX。冻结要求 Chromium Web Extension Host 回执包含 `webExtensionHostPassed: true` 和 `crossOriginIsolated: false`，并匹配干净的 revision 与精确 SHA-512。六个 VSIX 都作为 GitHub Release 附件，不会自动发布到 Marketplace。本地使用 `pnpm test:vscode:web` 验收；单独执行 `pnpm package:vscode:web` 不会记录验收通过。
+`hosts.yml` 还使用同一 WASM 包构建独立的纯浏览器 Web VSIX。冻结要求 Chromium Web Extension Host 回执包含 `webExtensionHostPassed: true` 和 `crossOriginIsolated: false`，并匹配干净的 revision 与精确 SHA-512。六个 VSIX 都作为 GitHub Release 附件，不会自动发布到 Marketplace。本地使用 `pnpm -C editors/vscode test:web` 验收；单独执行 `pnpm -C editors/vscode package:web` 不会记录验收通过。
 
 `release:version` 同步 WASM npm 版本和插件 `gdfmtVersion`。Marketplace 的数字版本独立维护，发布插件更新前需递增，不能使用 Cargo 的预发布后缀。`gdfmt_wasm` 不参与 crates.io 打包。恢复旧版六包冻结产物时，仍以原始源码 checkout 的发布契约校验，不强制补建 WASM。
 

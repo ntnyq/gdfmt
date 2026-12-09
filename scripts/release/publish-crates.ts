@@ -29,6 +29,7 @@ function assertPublishedCrate(
   expected: string,
 ): void {
   const published = readObject(current.version)
+
   assert.equal(
     published.checksum,
     expected,
@@ -54,6 +55,7 @@ const crateOperations: CrateOperations = {
         timeoutMs: 600_000,
       },
     )
+
     return crateChecksum(
       resolve(repositoryRoot, 'target/package', `${name}-${version}.crate`),
     )
@@ -72,10 +74,13 @@ const crateOperations: CrateOperations = {
   wait: async (name, version, expected) => {
     for (let attempt = 0; attempt < 12; attempt++) {
       const current = await crateOperations.version(name, version)
+
       if (current) {
         assertPublishedCrate(current, name, version, expected)
+
         return
       }
+
       await setTimeout(5_000)
     }
     throw new Error(
@@ -93,11 +98,14 @@ export async function publishCrates(
   operations: CrateOperations = crateOperations,
 ): Promise<void> {
   if (execute && operations === crateOperations) assertCleanReleaseSource()
+
   const { version, packages: entries } = validateFrozenCrates(directory)
   const pending = []
+
   for (const entry of entries) {
     logReleaseProgress(`Checking immutable crate ${entry.name}@${version}`)
     const current = await operations.version(entry.name, version)
+
     if (current) {
       assertPublishedCrate(current, entry.name, version, entry.checksum)
       logReleaseProgress(
@@ -105,13 +113,17 @@ export async function publishCrates(
       )
     } else pending.push(entry.name)
   }
+
   console.log(
     `${execute ? 'Publishing' : 'Would publish'} ${pending.join(', ') || 'no missing crates'} at ${version}.`,
   )
+
   if (!execute) {
     console.log('Read-only plan. Pass --execute to publish.')
+
     return
   }
+
   for (const entry of entries) {
     if (!pending.includes(entry.name)) continue
     // Cargo repackages from the checked-out tag. Verify it agrees with the frozen
@@ -133,6 +145,7 @@ if (
   resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   const args = process.argv.slice(2)
+
   assert.ok(
     args.every(arg => arg === '--execute'),
     'usage: pnpm release:publish:crates [--execute]',

@@ -24,12 +24,28 @@ export interface VerifiedMatrix {
   receipts: VerifiedReceipt[]
 }
 
+/**
+ * Tests the minimum supported version of each Node.js major in the package.
+ */
+export function consumerNodeVersions(range: unknown): string[] {
+  assert.ok(typeof range === 'string', 'missing Node support range')
+
+  return range.split(' || ').map(requirement => {
+    const version = /^\^(\d+\.\d+\.\d+)$/.exec(requirement)?.[1]
+
+    assert.ok(version, `unsupported Node matrix requirement: ${requirement}`)
+
+    return version
+  })
+}
+
 export function packedMetadata(path: string): Record<string, unknown> {
   const result = spawnSync('tar', ['-xOzf', path, 'package/package.json'], {
     encoding: 'utf8',
   })
   if (result.error) throw result.error
   assert.equal(result.status, 0, result.stderr)
+
   return readObject(JSON.parse(result.stdout))
 }
 
@@ -63,32 +79,37 @@ export async function verifyArtifacts(
           node: process.version,
         }))
     : targets.flatMap(target =>
-        ['22.13.0', '24.0.0'].map(node => ({
+        consumerNodeVersions(metadata.engines.node).map(node => ({
           target,
           directory: join(directory, `npm-${target.id}-${node}`),
           node: `v${node}`,
         })),
       )
+
   assert.ok(entries.length > 0, 'no matching artifacts')
   let rootHash: string | undefined
   const receipts: VerifiedReceipt[] = []
   const revision = gitRevision()
   let cleanSource = true
+
   for (const entry of entries) {
     const receipt = readObject(
       JSON.parse(
         await readFile(join(entry.directory, 'acceptance.json'), 'utf8'),
       ),
     )
+
     assert.equal(receipt.passed, true)
     assert.equal(receipt.published, false)
     cleanSource &&= receipt.cleanSource === true
+
     if (!local)
       assert.equal(
         receipt.cleanSource,
         true,
         'release artifacts must be built from clean source',
       )
+
     assert.equal(
       receipt.revision,
       revision,
@@ -104,8 +125,10 @@ export async function verifyArtifacts(
       entry.directory,
       `gdfmt-${entry.target.id}-${metadata.version}.tgz`,
     )
+
     assert.deepEqual(packedMetadata(rootTarball), metadata)
     const native = packedMetadata(nativeTarball)
+
     assert.equal(native.name, `@gdfmt/${entry.target.id}`)
     assert.equal(native.version, metadata.version)
     assert.deepEqual(native.os, [entry.target.os])
@@ -117,6 +140,7 @@ export async function verifyArtifacts(
     const hash = createHash('sha512')
       .update(await readFile(rootTarball))
       .digest('hex')
+
     rootHash ??= hash
     assert.equal(
       receipt.rootSha512,
@@ -126,6 +150,7 @@ export async function verifyArtifacts(
     const nativeHash = createHash('sha512')
       .update(await readFile(nativeTarball))
       .digest('hex')
+
     assert.equal(
       receipt.nativeSha512,
       nativeHash,
@@ -143,6 +168,7 @@ export async function verifyArtifacts(
       nativeSha512: nativeHash,
     })
   }
+
   const matrix: VerifiedMatrix = {
     schemaVersion: 1,
     version: metadata.version,
@@ -152,6 +178,7 @@ export async function verifyArtifacts(
     published: false,
     receipts,
   }
+
   await writeFile(
     join(directory, 'verified.json'),
     `${JSON.stringify(matrix, null, 2)}\n`,
@@ -159,6 +186,7 @@ export async function verifyArtifacts(
   console.log(
     `Verified ${entries.length} packaged artifact receipt(s), exact versions and root parity. Complete matrix: ${!local}. No publication performed.`,
   )
+
   return matrix
 }
 
@@ -167,12 +195,14 @@ if (
   resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   const args = process.argv.slice(2)
+
   assert.ok(
     args.filter(arg => arg !== '--local').length <= 1 &&
       args.every(arg => !arg.startsWith('--') || arg === '--local'),
     'usage: pnpm verify:npm [DIRECTORY] [--local]',
   )
   const local = args.includes('--local')
+
   await verifyArtifacts(
     resolve(
       args.find(arg => arg !== '--local') ||

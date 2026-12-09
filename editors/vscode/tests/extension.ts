@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict'
+import { assert, expect } from 'vitest'
 import * as vscode from 'vscode'
 import { documentEdits, UnsupportedLineEndingsError } from '../src/formatting'
 import { verifyFormattingBoundaries } from './formatting-boundaries'
@@ -13,12 +13,14 @@ async function expectDocumentText(
   // Require both the completed action and exact text, without a fixed delay.
   let timeout: ReturnType<typeof setTimeout> | undefined
   let subscription: vscode.Disposable | undefined
+
   try {
     await new Promise<void>((done, reject) => {
       let isActionComplete = false
       const check = (): void => {
         if (isActionComplete && document.getText() === expected) done()
       }
+
       subscription = vscode.workspace.onDidChangeTextDocument(event => {
         if (event.document === document) check()
       })
@@ -38,7 +40,7 @@ async function expectDocumentText(
           check()
         }, reject)
     })
-    assert.equal(document.getText(), expected)
+    expect(document.getText()).toBe(expected)
   } finally {
     clearTimeout(timeout)
     subscription?.dispose()
@@ -49,77 +51,88 @@ async function waitForSaveParticipants(): Promise<void> {
   // VS Code registers its built-in trim and format participants together. Probe
   // that host capability before testing gdfmt, independently of any formatter.
   const folder = vscode.workspace.workspaceFolders?.[0]
-  assert.ok(folder)
+
+  assert.isOk(folder)
   const document = await vscode.workspace.openTextDocument(
     vscode.Uri.joinPath(folder.uri, 'ready.txt'),
   )
   const editor = await vscode.window.showTextDocument(document)
   const deadline = Date.now() + 5_000
+
   for (let attempt = 0; Date.now() < deadline; attempt++) {
     const expected = `ready ${attempt}\n`
+
     await editor.edit(builder =>
       builder.replace(
         new vscode.Range(0, 0, document.lineCount, 0),
         `ready ${attempt} \n`,
       ),
     )
-    assert.equal(await document.save(), true)
+    expect(await document.save()).toBe(true)
+
     if (document.getText() === expected) {
-      assert.equal(
+      expect(
         new TextDecoder().decode(
           await vscode.workspace.fs.readFile(document.uri),
         ),
-        expected,
-      )
+      ).toBe(expected)
+
       return
     }
   }
+
   assert.fail('VS Code built-in save participants did not become ready')
 }
 
 export async function run(): Promise<void> {
   await waitForSaveParticipants()
   const extension = vscode.extensions.getExtension('ntnyq.gdfmt')
-  assert.ok(extension)
+
+  assert.isOk(extension)
   await extension.activate()
+
   if (process.env.GDFMT_TEST_GODOT_TOOLS === '1') {
     const godotTools = vscode.extensions.getExtension('geequlim.godot-tools')
-    assert.ok(
+
+    assert.isOk(
       godotTools,
       'Godot Tools must be installed in the isolated test profile',
     )
     await godotTools.activate()
-    assert.equal(godotTools.isActive, true)
+    expect(godotTools.isActive).toBe(true)
   }
-  assert.ok(vscode.workspace.workspaceFolders?.length === 3)
+
+  assert.isOk(vscode.workspace.workspaceFolders?.length === 3)
+
   for (const folder of vscode.workspace.workspaceFolders) {
     const indentWidth =
       folder.name === 'nested' ? 6 : folder.name === 'first' ? 2 : 4
     const document = await vscode.workspace.openTextDocument(
       vscode.Uri.joinPath(folder.uri, 'example.gd'),
     )
+
     await vscode.window.showTextDocument(document)
     const edit = new vscode.WorkspaceEdit()
+
     edit.replace(
       document.uri,
       new vscode.Range(0, 0, document.lineCount, 0),
       'func example():\n\tvar value=2\n',
     )
-    assert.equal(await vscode.workspace.applyEdit(edit), true)
+    expect(await vscode.workspace.applyEdit(edit)).toBe(true)
     const unformatted = document.getText()
+
     // Editor actions honor the selected default when multiple providers exist.
     await vscode.commands.executeCommand('editor.action.formatDocument')
-    assert.notEqual(
-      document.getText(),
+    expect(document.getText(), 'provider must format unsaved text').not.toBe(
       unformatted,
-      'provider must format unsaved text',
     )
-    assert.equal(
-      document.getText(),
+    expect(document.getText()).toBe(
       `func example():\n${' '.repeat(indentWidth)}var value = 2\n`,
     )
     // Saving must invoke the selected formatter and use the current editor text.
     const change = new vscode.WorkspaceEdit()
+
     change.replace(
       document.uri,
       new vscode.Range(1, 0, 1, document.lineAt(1).text.length),
@@ -127,13 +140,13 @@ export async function run(): Promise<void> {
     )
     await vscode.workspace.applyEdit(change)
     const saved = `func example():\n${' '.repeat(indentWidth)}var value = 3\n`
+
     await expectDocumentText(document, saved, () => document.save())
-    assert.equal(
+    expect(
       new TextDecoder().decode(
         await vscode.workspace.fs.readFile(document.uri),
       ),
-      saved,
-    )
+    ).toBe(saved)
     // Format Document is an editor action with a single undo step.
     await vscode.window.activeTextEditor?.edit(builder =>
       builder.replace(
@@ -142,16 +155,20 @@ export async function run(): Promise<void> {
       ),
     )
     const beforeFormatting = document.getText()
+
     await vscode.commands.executeCommand('editor.action.formatDocument')
-    assert.ok(document.getText().includes('value = 4'))
+    expect(document.getText()).toContain('value = 4')
     await expectDocumentText(document, beforeFormatting, () =>
       vscode.commands.executeCommand('undo'),
     )
   }
+
   const first = vscode.workspace.workspaceFolders.find(
     folder => folder.name === 'first',
   )
-  assert.ok(first)
+
+  assert.isOk(first)
+
   for (const [lineEnding, before, after, expectedEol] of [
     ['crlf', 'var x = 1\n', 'var x = 1\r\n', vscode.EndOfLine.CRLF],
     ['lf', 'var x = 1\r\n', 'var x = 1\n', vscode.EndOfLine.LF],
@@ -163,6 +180,7 @@ export async function run(): Promise<void> {
         vscode.Uri.joinPath(first.uri, 'eol', lineEnding, 'example.gd'),
       )
     const editor = await vscode.window.showTextDocument(document)
+
     await editor.edit(builder => {
       builder.setEndOfLine(
         before.includes('\r\n') ? vscode.EndOfLine.CRLF : vscode.EndOfLine.LF,
@@ -170,18 +188,17 @@ export async function run(): Promise<void> {
       builder.replace(new vscode.Range(0, 0, document.lineCount, 0), before)
     })
     await vscode.commands.executeCommand('editor.action.formatDocument')
-    assert.equal(document.getText(), after)
-    assert.equal(document.eol, expectedEol)
+    expect(document.getText()).toBe(after)
+    expect(document.eol).toBe(expectedEol)
     await vscode.commands.executeCommand('editor.action.formatDocument')
-    assert.equal(document.getText(), after, 'EOL conversion must be idempotent')
+    expect(document.getText(), 'EOL conversion must be idempotent').toBe(after)
     await expectDocumentText(document, before, () =>
       vscode.commands.executeCommand('undo'),
     )
-    assert.equal(
+    expect(
       document.getText(),
-      before,
       'formatting and EOL conversion share one undo step',
-    )
+    ).toBe(before)
     await expectDocumentText(document, after, () => document.save())
   }
   for (const test of preservationCases) {
@@ -190,6 +207,7 @@ export async function run(): Promise<void> {
         vscode.Uri.joinPath(first.uri, 'preservation', test.name, 'example.gd'),
       )
     const editor = await vscode.window.showTextDocument(document)
+
     await editor.edit(builder => {
       builder.setEndOfLine(
         test.source.includes('\r\n')
@@ -202,40 +220,39 @@ export async function run(): Promise<void> {
       )
     })
     const eol = document.eol
+
     if (test.rejects)
-      assert.throws(
+      expect(
         () =>
           documentEdits(document, test.source, test.formatted, test.lineEnding),
-        UnsupportedLineEndingsError,
         test.name,
-      )
+      ).toThrow(UnsupportedLineEndingsError)
+
     const expected = test.rejects ? test.source : test.formatted
+
     await vscode.commands.executeCommand('editor.action.formatDocument')
-    assert.equal(document.getText(), expected, test.name)
-    assert.equal(
-      document.eol,
-      eol,
-      `${test.name}: retained bytes determine EOL`,
-    )
+    expect(document.getText(), test.name).toBe(expected)
+    expect(document.eol, `${test.name}: retained bytes determine EOL`).toBe(eol)
     await vscode.commands.executeCommand('editor.action.formatDocument')
-    assert.equal(document.getText(), expected, `${test.name}: idempotence`)
+    expect(document.getText(), `${test.name}: idempotence`).toBe(expected)
     await expectDocumentText(document, expected, () => document.save())
-    assert.equal(document.getText(), expected, `${test.name}: save formatting`)
-    assert.equal(
+    expect(document.getText(), `${test.name}: save formatting`).toBe(expected)
+    expect(
       new TextDecoder().decode(
         await vscode.workspace.fs.readFile(document.uri),
       ),
-      expected,
-    )
+    ).toBe(expected)
   }
+
   const untitled = await vscode.workspace.openTextDocument({
     language: 'gdscript',
     content: 'var unsaved=1\n',
   })
+
   await vscode.window.showTextDocument(untitled)
   await verifyFormattingBoundaries(untitled)
   await vscode.commands.executeCommand('editor.action.formatDocument')
-  assert.equal(untitled.getText(), 'var unsaved = 1\n')
+  expect(untitled.getText()).toBe('var unsaved = 1\n')
   await vscode.commands.executeCommand('gdfmt.restartServer')
   await vscode.window.activeTextEditor?.edit(builder =>
     builder.replace(
@@ -244,5 +261,5 @@ export async function run(): Promise<void> {
     ),
   )
   await vscode.commands.executeCommand('editor.action.formatDocument')
-  assert.equal(untitled.getText(), 'var after_restart = 1\n')
+  expect(untitled.getText()).toBe('var after_restart = 1\n')
 }

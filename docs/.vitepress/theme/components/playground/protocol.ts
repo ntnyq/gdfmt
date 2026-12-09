@@ -35,9 +35,11 @@ export function byteOffsetToPosition(
   let lineNumber = 1
   let column = 1
   const encoder = new TextEncoder()
+
   for (const character of source) {
     if (bytes >= offset) break
     bytes += encoder.encode(character).length
+
     if (character === '\n') {
       lineNumber++
       column = 1
@@ -45,5 +47,6 @@ export function byteOffsetToPosition(
       column += character.length
     }
   }
+
   return { lineNumber, column }
 }

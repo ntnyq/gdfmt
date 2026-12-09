@@ -81,7 +81,7 @@ const selected = bytes.subarray(span.start, span.end)
 
 ## 运行时与原生包
 
-包声明的运行时为 **Node 22.x 的 22.13+** 或 **24.x**，使用 Node-API 4。
+包声明的运行时为 **Node 22.x 的 22.13+**、**24.x** 或 **26.x**，使用 Node-API 4。
 
 | 平台包                  | Rust target                 |
 | ----------------------- | --------------------------- |
@@ -91,7 +91,7 @@ const selected = bytes.subarray(span.start, span.end)
 | `@gdfmt/linux-x64-gnu`  | `x86_64-unknown-linux-gnu`  |
 | `@gdfmt/linux-x64-musl` | `x86_64-unknown-linux-musl` |
 
-[已记录的产物矩阵](https://github.com/ntnyq/gdfmt/blob/main/tests/npm/acceptance.json)覆盖以上五个目标与 Node 22.13.0、24.0.0。每次发布仍须验证当次产物的完整矩阵。请保留 optional dependencies：加载器检查 OS、CPU、libc、包版本与编译 target，缺失、错配、损坏或不支持的原生产物会报错。安装时不编译，也不额外下载二进制。Linux glibc 产物基于 Ubuntu 24.04，未验证更旧 glibc。
+每次发布都在 Node 22.13.0、24.0.0 和 26.0.0 上验证以上五个目标。[历史产物矩阵](https://github.com/ntnyq/gdfmt/blob/main/tests/npm/acceptance.json)记录了对应修订版在 Node 22.13.0 和 24.0.0 上的结果。请保留 optional dependencies：加载器检查 OS、CPU、libc、包版本与编译 target，缺失、错配、损坏或不支持的原生产物会报错。安装时不编译，也不额外下载二进制。Linux glibc 产物基于 Ubuntu 24.04，未验证更旧 glibc。
 
 包中的 `gdfmt` 可执行入口与独立 [CLI](/zh/reference/cli) 使用同一个 Rust runner。
 `@gdfmt/gdfmt/schema.json` 导出配置 JSON Schema；ESM 中可通过

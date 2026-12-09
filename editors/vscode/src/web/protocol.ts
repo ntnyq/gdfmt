@@ -29,6 +29,7 @@ export function isWorkerResponse(value: unknown): value is WorkerResponse {
     !('kind' in value)
   )
     return false
+
   switch (value.kind) {
     case 'ready':
       return true

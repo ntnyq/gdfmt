@@ -36,6 +36,10 @@
           "app_id": 15368
         },
         {
+          "context": "musl (26.0.0)",
+          "app_id": 15368
+        },
+        {
           "context": "native (22.13.0, macos-15, darwin-arm64, aarch64-apple-darwin)",
           "app_id": 15368
         },
@@ -65,6 +69,22 @@
         },
         {
           "context": "native (24.0.0, windows-2025, win32-x64-msvc, x86_64-pc-windows-msvc)",
+          "app_id": 15368
+        },
+        {
+          "context": "native (26.0.0, macos-15, darwin-arm64, aarch64-apple-darwin)",
+          "app_id": 15368
+        },
+        {
+          "context": "native (26.0.0, macos-15-intel, darwin-x64, x86_64-apple-darwin)",
+          "app_id": 15368
+        },
+        {
+          "context": "native (26.0.0, ubuntu-24.04, linux-x64-gnu, x86_64-unknown-linux-gnu)",
+          "app_id": 15368
+        },
+        {
+          "context": "native (26.0.0, windows-2025, win32-x64-msvc, x86_64-pc-windows-msvc)",
           "app_id": 15368
         },
         {

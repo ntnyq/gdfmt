@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { delimiter, dirname, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { run } from '../npm/build.ts'
 import {
@@ -14,6 +13,7 @@ export const wasmPackageRoot: string = resolve(repositoryRoot, 'packages/wasm')
 
 export async function buildWasm(): Promise<void> {
   const manifest = readJson(resolve(wasmPackageRoot, 'package.json'))
+
   assert.equal(
     manifest.version,
     workspaceVersion(
@@ -26,21 +26,17 @@ export async function buildWasm(): Promise<void> {
     'utf8',
   )
   const channel = /^channel\s*=\s*"([^"]+)"/m.exec(toolchain)?.[1]
+
   assert.ok(channel, 'rust-toolchain.toml must pin a toolchain channel')
-  const rustc = execFileSync(
-    'rustup',
-    ['which', '--toolchain', channel, 'rustc'],
-    {
-      cwd: repositoryRoot,
-      encoding: 'utf8',
-    },
-  ).trim()
   await rm(dist, { recursive: true, force: true })
   await mkdir(dist, { recursive: true })
-  // Honor the workspace pin even when another Rust installation precedes rustup.
+  // The rustup proxy also sets the library search path for rust-lld on macOS.
   run(
-    'wasm-pack',
+    'rustup',
     [
+      'run',
+      channel,
+      'wasm-pack',
       'build',
       'crates/gdfmt_wasm',
       '--target',
@@ -54,26 +50,23 @@ export async function buildWasm(): Promise<void> {
       '--',
       '--locked',
     ],
-    {
-      env: {
-        ...process.env,
-        PATH: `${dirname(rustc)}${delimiter}${process.env.PATH ?? ''}`,
-        RUSTC: rustc,
-      },
-    },
+    { env: { ...process.env, RUSTC: 'rustc' } },
   )
   // wasm-bindgen's web output caches a singleton. Enclose its glue in a factory
   // so formatter instances own their memories and can be replaced after a trap.
   // These assertions intentionally fail on incompatible generator upgrades.
   const gluePath = resolve(dist, 'binding.js')
   let glue = await readFile(gluePath, 'utf8')
+
   assert.ok(!/^import /m.test(glue), 'unexpected imports in wasm-bindgen glue')
   const exports = ['format_text', 'parse_config', 'resolve_text_options']
+
   for (const name of exports)
     assert.equal(
       (glue.match(new RegExp(`export function ${name}\\(`, 'g')) ?? []).length,
       1,
     )
+
   assert.ok(glue.includes('export { initSync, __wbg_init as default };'))
   glue = glue
     .replace(/export function /g, 'function ')
@@ -96,6 +89,7 @@ export async function buildWasm(): Promise<void> {
     resolve(wasmPackageRoot, 'src/index.d.mts'),
     'utf8',
   )
+
   assert.ok(apiTypes.includes('../../gdfmt/src/index.d.cts'))
   await writeFile(
     resolve(dist, 'index.d.mts'),
@@ -105,6 +99,7 @@ export async function buildWasm(): Promise<void> {
     resolve(repositoryRoot, 'packages/gdfmt/src/text-options.cjs'),
     'utf8',
   )
+
   assert.ok(
     validation.includes('module.exports = { text, object, encodeOptions }'),
   )
@@ -119,6 +114,7 @@ export async function buildWasm(): Promise<void> {
     resolve(repositoryRoot, 'packages/gdfmt/src/index.d.cts'),
     'utf8',
   )
+
   assert.ok(declarations.includes('export interface ResolvedConfig'))
   await writeFile(
     resolve(dist, 'types.d.ts'),
@@ -127,6 +123,7 @@ export async function buildWasm(): Promise<void> {
       declarations.indexOf('export interface ResolvedConfig'),
     ),
   )
+
   for (const name of ['LICENSE', 'LICENSE-THIRD-PARTY'])
     await copyFile(
       resolve(repositoryRoot, name),

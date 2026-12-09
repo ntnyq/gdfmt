@@ -11,6 +11,7 @@ export function resolveNpmCli(
   override: string | undefined = process.env.GDFMT_NPM_CLI,
 ): string {
   if (override) return resolve(override)
+
   return platform === 'win32'
     ? join(dirname(node), 'node_modules/npm/bin/npm-cli.js')
     : join(resolve(node, '../..'), 'lib/node_modules/npm/bin/npm-cli.js')

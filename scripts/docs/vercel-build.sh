@@ -11,7 +11,7 @@ export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
 # rustup reads the repository's rust-toolchain.toml from the docs directory.
 rustup target add wasm32-unknown-unknown
 if ! command -v wasm-pack >/dev/null 2>&1; then
-  cargo install wasm-pack --version 0.15.0 --locked
+  cargo install wasm-pack --version 0.15.1 --locked
 fi
 # Run each build from Bash: the build image's pnpm launcher cannot be spawned
 # by pnpm's shell emulator when a package script invokes pnpm again.

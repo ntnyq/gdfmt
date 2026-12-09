@@ -9,10 +9,9 @@ import {
   isCleanReleaseSource,
   readJson,
   repositoryRoot,
-} from '../release/project.ts'
-import { buildWebExtension } from './build-web.ts'
-import { extensionRoot } from './build.ts'
-import { stageExtension } from './stage.ts'
+} from '../../../scripts/release/project.ts'
+import { stageExtension } from './stage.mts'
+import { extensionRoot, runTsdown } from './tsdown.mts'
 
 export const webStagingRoot: string = resolve(
   repositoryRoot,
@@ -21,12 +20,15 @@ export const webStagingRoot: string = resolve(
 
 export async function packageWebExtension(): Promise<string> {
   const version = checkRelease()
-  await buildWebExtension()
+
+  runTsdown('--filter', 'web-extension', '--filter', 'web-worker')
   await stageExtension(webStagingRoot, 'web')
   const directory = resolve(repositoryRoot, 'target/editors/web')
+
   await mkdir(directory, { recursive: true })
   const file = `gdfmt-${version}-web.vsix`
   const path = resolve(directory, file)
+
   await createVSIX({
     cwd: webStagingRoot,
     packagePath: path,
@@ -56,6 +58,7 @@ export async function packageWebExtension(): Promise<string> {
       2,
     )}\n`,
   )
+
   return path
 }
 

@@ -163,7 +163,7 @@ After OIDC has published successfully, revoke the bootstrap token and optionally
 
 Enter only the workflow filename, including `.yml`. New configurations can default to staged publishing; this workflow needs direct publication and separate dist-tag permission. A newly configured npm publisher must successfully publish a **new version within two days**. Skipping an already-published version during a retry does not validate that new trust configuration. If it expires, recreate it before the next release.
 
-The publishing job pins Node 24.0.0 and the npm version recorded in `scripts/release/npm-compat.json` (currently 11.21.0), which supports OIDC publication and dist-tag management. Both execution preflight and the temporary dist-tag patch reject other npm versions before writes. These are publishing requirements; the consumer matrix still verifies Node 22.13.0 and 24.0.0. Once OIDC works, npm package settings can require 2FA and disallow token publication.
+The publishing job pins Node 24.0.0 and the npm version recorded in `scripts/release/npm-compat.json` (currently 11.21.0), which supports OIDC publication and dist-tag management. Both execution preflight and the temporary dist-tag patch reject other npm versions before writes. These are publishing requirements; the consumer matrix verifies Node 22.13.0, 24.0.0, and 26.0.0. Once OIDC works, npm package settings can require 2FA and disallow token publication.
 
 ## Bootstrap the first release
 
@@ -186,7 +186,7 @@ pnpm release:publish:crates
 pnpm release:publish:npm
 ```
 
-Replace the example tag with the actual version. Replace `FREEZE_ATTEMPT` with the successful freeze attempt (for example, `1`); a later publisher-only retry does not change that artifact name. The bundle contains `npm/`, `crates/` and `editors/`. Downloaded `npm/release.json` records the commit, clean-source status, complete matrix, selected files and SHA-512 integrity. `crates/crates.json` binds all eight Rust archives to the same commit and SHA-256 checksums, and the verifier also checks each archive's Cargo VCS metadata. The selected native tarballs come from the Node 24.0.0 runs; the Node 22.13.0 runs independently test the same root tarball. Native artifacts built by the two Node jobs are not required to be byte-identical.
+Replace the example tag with the actual version. Replace `FREEZE_ATTEMPT` with the successful freeze attempt (for example, `1`); a later publisher-only retry does not change that artifact name. The bundle contains `npm/`, `crates/` and `editors/`. Downloaded `npm/release.json` records the commit, clean-source status, complete matrix, selected files and SHA-512 integrity. `crates/crates.json` binds all eight Rust archives to the same commit and SHA-256 checksums, and the verifier also checks each archive's Cargo VCS metadata. The selected native tarballs come from the Node 24.0.0 runs; the Node 22.13.0 and 26.0.0 runs independently test the same root tarball. The root tarball must be byte-identical across the matrix.
 
 5. When ready to perform the first actual publication, use the pinned npm 11.21.0, authenticate and explicitly execute the plans. Node 24.0.0's originally bundled npm is older, so upgrade it first:
 
@@ -254,7 +254,7 @@ Use a stable version such as `0.1.0` to publish to `latest`. Publishing a prerel
 
 ## What the workflow verifies
 
-`release.yml` calls `ci.yml`, `npm.yml` and `hosts.yml` through `workflow_call` and waits for all three. This includes Rust tests, Clippy, rustfmt, schema/compatibility/syntax checks, Rust 1.88 checks, engine comparisons and all ten npm consumer receipts. A separate release-script job runs on normal npm CI as well.
+`release.yml` calls `ci.yml`, `npm.yml` and `hosts.yml` through `workflow_call` and waits for all three. This includes Rust tests, Clippy, rustfmt, schema/compatibility/syntax checks, Rust 1.88 checks, engine comparisons and all 15 npm consumer receipts. A separate release-script job runs on normal npm CI as well.
 
 The freeze job rechecks tarball hashes, clean-source receipts and commit identity, copies exactly seven npm tarballs and compiles all eight packaged Rust crates using Cargo's temporary registry. It uploads one immutable `release-artifacts-ATTEMPT` bundle with 30-day retention. A freeze retry uses a new attempt name, so a successful upload followed by a failed job cleanup cannot collide with the previous artifact. Publisher jobs download the bundle by the exact **artifact ID returned by the successful freeze job**, not by a name search or latest-attempt guess. They do not rebuild npm artifacts.
 
@@ -284,7 +284,7 @@ Do not reuse the existing Gallery prerelease version or publish the raw source
 directory. Verify publisher access/authentication, publish frozen VSIX bytes through
 a separately authorized process and verify installed stable consumers for every target.
 
-Desktop `pnpm test:vscode` also installs its VSIX in an isolated temporary
+Desktop `pnpm -C editors/vscode test` also installs its VSIX in an isolated temporary
 profile, checks the installed extension/core versions and bundled server bytes,
 and formats stdin with that installed server. Freezing desktop artifacts requires
 `installedVsixPassed: true` alongside Extension Host acceptance; Alpine keeps
@@ -311,7 +311,7 @@ package. Freeze requires its Chromium Web Extension Host receipt with
 `webExtensionHostPassed: true` and `crossOriginIsolated: false`, the same clean
 revision and exact SHA-512. All six VSIX files are attached to the GitHub Release;
 none is automatically published to the Marketplace. Local Web validation is
-`pnpm test:vscode:web`; `pnpm package:vscode:web` alone does not record acceptance.
+`pnpm -C editors/vscode test:web`; `pnpm -C editors/vscode package:web` alone does not record acceptance.
 
 For native installation, select the asset matching the local/remote extension
 host and use **Extensions: Install from VSIX**; check **gdfmt: Show Version** after
@@ -365,9 +365,9 @@ Keep the original bundle and report if validation or availability is delayed.
 After all six targets are visible, run installed Gallery consumers independently:
 
 ```sh
-pnpm test:vscode:marketplace
-pnpm test:vscode:marketplace --upgrade-from 0.1.0
-pnpm test:vscode:marketplace --web
+pnpm -C editors/vscode test:marketplace
+pnpm -C editors/vscode test:marketplace --upgrade-from 0.1.0
+pnpm -C editors/vscode test:marketplace --web
 ```
 
 Desktop acceptance uses temporary profiles and a separate test-driver extension.
@@ -380,7 +380,7 @@ gdfmt development source and no cross-origin isolation. This verifies Gallery
 resolution and Worker execution in the harness, not a persisted vscode.dev profile.
 As documented by `@vscode/test-web`, external CDN access in this local harness
 uses `--disable-web-security` in its disposable Chromium process. This acceptance
-does not prove production-origin CORS behavior; ordinary `pnpm test:vscode:web`
+does not prove production-origin CORS behavior; ordinary `pnpm -C editors/vscode test:web`
 continues to test the staged Web extension with browser security enabled.
 Reports are written to `target/marketplace/`. Record which platforms were actually
 installed; downloading all six targets does not establish installation on all hosts.

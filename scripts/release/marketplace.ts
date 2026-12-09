@@ -47,12 +47,14 @@ export async function validateMarketplaceBundle(
   assert.match(manifestSha256, /^[a-f0-9]{64}$/)
   assert.match(revision, /^[a-f0-9]{40}$/)
   const bytes = await readFile(join(directory, 'editors.json'))
+
   assert.equal(
     createHash('sha256').update(bytes).digest('hex'),
     manifestSha256,
     'frozen editor manifest differs from the independently pinned digest',
   )
   const manifest = readObject(JSON.parse(bytes.toString('utf8')))
+
   assert.equal(manifest.schemaVersion, 1)
   assert.equal(manifest.revision, revision)
   assert.ok(typeof manifest.version === 'string')
@@ -62,12 +64,15 @@ export async function validateMarketplaceBundle(
   assert.equal(manifest.receipts.length, Object.keys(GALLERY_TARGETS).length)
   const artifacts: MarketplaceArtifact[] = []
   let extensionVersion: string | undefined
+
   for (const input of manifest.receipts) {
     const receipt = readObject(input)
+
     assert.ok(typeof receipt.target === 'string')
     const galleryTarget = Object.hasOwn(GALLERY_TARGETS, receipt.target)
       ? GALLERY_TARGETS[receipt.target]
       : undefined
+
     assert.ok(galleryTarget, 'unknown editor target')
     assert.ok(!artifacts.some(artifact => artifact.target === receipt.target))
     assert.equal(receipt.schemaVersion, 1)
@@ -80,12 +85,14 @@ export async function validateMarketplaceBundle(
     assert.ok(!receipt.extensionVersion.includes('-'))
     extensionVersion ??= receipt.extensionVersion
     assert.equal(receipt.extensionVersion, extensionVersion)
+
     if (receipt.target === 'web') {
       assert.equal(receipt.webExtensionHostPassed, true)
       assert.equal(receipt.browser, 'chromium')
       assert.equal(receipt.crossOriginIsolated, false)
     } else {
       assert.equal(receipt.nativeSmokePassed, true)
+
       if (receipt.target !== 'linux-x64-musl') {
         assert.equal(receipt.extensionHostPassed, true)
         assert.equal(receipt.installedVsixPassed, true)
@@ -93,10 +100,13 @@ export async function validateMarketplaceBundle(
       if (receipt.target === 'linux-x64-gnu')
         assert.equal(receipt.godotToolsPassed, true)
     }
+
     const file: string = `gdfmt-${manifest.version}-${receipt.target}.vsix`
+
     assert.equal(receipt.file, file)
     const archive = await readFile(join(directory, file))
     const sha512 = createHash('sha512').update(archive).digest('hex')
+
     assert.equal(receipt.sha512, sha512, 'VSIX differs from tested bytes')
     artifacts.push({
       target: receipt.target,
@@ -106,7 +116,9 @@ export async function validateMarketplaceBundle(
       sha512,
     })
   }
+
   assert.ok(extensionVersion)
+
   return {
     version: manifest.version,
     extensionVersion,
@@ -125,6 +137,7 @@ export function planMarketplacePublication(
   input: unknown,
 ): MarketplaceArtifact[] {
   const listing = readObject(input)
+
   assert.equal(readObject(listing.publisher).publisherName, 'ntnyq')
   assert.equal(listing.extensionName, 'gdfmt')
   assert.equal(
@@ -134,6 +147,7 @@ export function planMarketplacePublication(
   )
   assert.ok(Array.isArray(listing.versions))
   const versions = listing.versions.map(readObject)
+
   for (const version of versions) {
     assert.ok(typeof version.version === 'string')
     assert.ok(
@@ -141,12 +155,15 @@ export function planMarketplacePublication(
       'Gallery has a newer version; refusing a stale rollout',
     )
     if (version.version !== bundle.extensionVersion) continue
+
     const artifact = bundle.artifacts.find(
       artifact => artifact.galleryTarget === version.targetPlatform,
     )
+
     assert.ok(artifact, 'unexpected Gallery target at the selected version')
     assert.ok(Array.isArray(version.properties))
     const properties = version.properties.map(readObject)
+
     assert.ok(
       !properties.some(
         property =>
@@ -172,6 +189,7 @@ export function planMarketplacePublication(
       1,
     )
   }
+
   return bundle.artifacts.filter(
     artifact =>
       !versions.some(
@@ -193,6 +211,7 @@ export function isMarketplaceTargetValidated(
 ): boolean {
   planMarketplacePublication(bundle, input)
   const versions = readObject(input).versions
+
   assert.ok(Array.isArray(versions))
   const version = versions
     .map(readObject)
@@ -207,6 +226,7 @@ export function isMarketplaceTargetValidated(
       Number.isSafeInteger(version.flags) &&
       version.flags >= 0,
   )
+
   return (version.flags & 1) !== 0
 }
 
@@ -233,6 +253,7 @@ async function publishMarketplace(
     JSON.parse(await command(['show', 'ntnyq.gdfmt', '--json'], timeoutMs))
   const before = await readListing()
   const pending = planMarketplacePublication(bundle, before)
+
   await mkdir(dirname(reportPath), { recursive: true })
   const verified: string[] = []
   const uploaded: string[] = []
@@ -258,35 +279,44 @@ async function publishMarketplace(
       )}\n`,
     )
   }
+
   await save()
   logReleaseProgress(`${pending.length} frozen VSIX targets need publication`)
   if (!shouldExecute) return
   if (pending.length) await command(['verify-pat', 'ntnyq'])
+
   const confirm = async (artifact: MarketplaceArtifact): Promise<void> => {
     const deadline = Date.now() + 600_000
+
     while (Date.now() < deadline) {
       const listing = await readListing(
         Math.max(1, Math.min(30_000, deadline - Date.now())),
       )
+
       if (isMarketplaceTargetValidated(bundle, listing, artifact.galleryTarget))
         return
+
       await setTimeout(Math.max(0, Math.min(5_000, deadline - Date.now())))
     }
     throw new Error(
       `Gallery has not validated ${artifact.target}; preserve artifacts and resume`,
     )
   }
+
   for (const artifact of pending) {
     // Recheck all target identities immediately before each independent write.
     const missing = planMarketplacePublication(bundle, await readListing())
+
     if (!missing.some(candidate => candidate.target === artifact.target))
       continue
+
     assert.equal(
       createHash('sha512')
         .update(await readFile(join(directory, artifact.file)))
         .digest('hex'),
       artifact.sha512,
     )
+
     try {
       await command([
         'publish',
@@ -305,6 +335,7 @@ async function publishMarketplace(
         )
       }
     }
+
     uploaded.push(artifact.target)
     await save()
   }
@@ -314,8 +345,10 @@ async function publishMarketplace(
       `https://marketplace.visualstudio.com/_apis/public/gallery/publishers/ntnyq/vsextensions/gdfmt/${bundle.extensionVersion}/vspackage?targetPlatform=${artifact.galleryTarget}`,
       { signal: AbortSignal.timeout(30_000) },
     )
+
     assert.ok(response.ok, `Gallery download failed: HTTP ${response.status}`)
     const bytes = Buffer.from(await response.arrayBuffer())
+
     assert.equal(
       createHash('sha256').update(bytes).digest('hex'),
       artifact.sha256,
@@ -324,12 +357,16 @@ async function publishMarketplace(
     await save()
     logReleaseProgress(`Verified Gallery download: ${artifact.target}`)
   }
+
   const after = await readListing()
+
   assert.equal(planMarketplacePublication(bundle, after).length, 0)
+
   for (const artifact of bundle.artifacts)
     assert.ok(
       isMarketplaceTargetValidated(bundle, after, artifact.galleryTarget),
     )
+
   await save(after)
 }
 
@@ -349,6 +386,7 @@ if (
       execute: { type: 'boolean', default: false },
     },
   })
+
   assert.ok(
     values.artifacts && values['manifest-sha256'] && values.revision,
     'usage: marketplace.ts --artifacts DIR --manifest-sha256 SHA256 --revision COMMIT [--execute]',

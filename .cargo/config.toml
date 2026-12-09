@@ -1,2 +1,6 @@
 [alias]
 xtask = "run --package xtask --"
+
+[target.wasm32-unknown-unknown]
+# wasm-bindgen reads target_features from the linked module.
+rustflags = ["-C", "link-arg=--keep-section=target_features"]

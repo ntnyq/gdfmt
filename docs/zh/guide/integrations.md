@@ -45,11 +45,11 @@ gdfmt --stdin-filepath path/to/current-file.gd
 **Switch to Release Version**，或为同一 CLI 命令添加 `--force`。
 
 也可以从项目 [GitHub Releases](https://github.com/ntnyq/gdfmt/releases) 下载匹配的原生
-VSIX，或运行 `pnpm package:vscode` 构建，通过 **Extensions: Install from VSIX**
+VSIX，或运行 `pnpm -C editors/vscode package` 构建，通过 **Extensions: Install from VSIX**
 安装。插件内置原生程序，无需额外安装 Node。SSH、WSL 和容器场景先连接远程窗口，
 再为远程扩展宿主的平台安装对应产物。
 
-源码构建需要固定的 Rust 工具链、Node 22.x 的 22.13+ 或 Node 24.x，以及
+源码构建需要固定的 Rust 工具链、Node 22.x 的 22.18+、Node 24.x 的 24.11+ 或 Node 26+，以及
 `package.json` 声明的 pnpm 版本；先运行 `pnpm install --frozen-lockfile`，详见
 [构建准备](https://github.com/ntnyq/gdfmt/blob/main/CONTRIBUTING.md#wasm-and-editors)。
 原生 VSIX 必须匹配扩展宿主的 OS/CPU/libc；WSL、SSH 或容器需要对应宿主的目标，
@@ -121,11 +121,11 @@ VS Code 缓冲区只能使用统一换行符。若核心输出需要混合换行
 ### VS Code Web
 
 Web 源码构建还需要 wasm-pack 和 `wasm32-unknown-unknown` Rust 目标。运行
-`pnpm package:vscode:web` 生成 `target/editors/web/gdfmt-CORE_VERSION-web.vsix`。
+`pnpm -C editors/vscode package:web` 生成 `target/editors/web/gdfmt-CORE_VERSION-web.vsix`。
 `CORE_VERSION` 是包含预发布后缀的精确 `gdfmtVersion`，与 Marketplace 数字扩展
 版本独立；构建 VSIX 不会发布到 Marketplace。已测试的纯浏览器 VS Code 1.96.4
 在没有本地/远程扩展管理 server 时不提供本地 VSIX 安装入口。可使用现有 Gallery
-正式版、`pnpm test:vscode:web` 的 staging 开发宿主，或
+正式版、`pnpm -C editors/vscode test:web` 的 staging 开发宿主，或
 [官方开发侧载方式](https://code.visualstudio.com/api/extension-guides/web-extensions#test-your-web-extension-in-vscode-dev)。
 支持 VSIX 安装的 Web 宿主可使用 Web 产物，不能仅凭开发宿主测试通过就推断安装
 入口可用。默认格式化器与保存设置使用上方配置。Web 版本在独立 Worker 中复用 `@gdfmt/wasm`，

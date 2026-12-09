@@ -39,22 +39,30 @@ export class WorkerClient {
     worker.onmessage = event => {
       const response = event.data
       const active = this.active
+
       if (!active || !isWorkerResponse(response) || response.id !== active.id) {
         this.dispose(new Error('invalid formatter worker response'))
+
         return
       }
+
       clearTimeout(this.timer)
       this.active = undefined
       active.cancellation?.dispose()
+
       if (response.kind === 'error') {
         active.reject(new Error(response.error))
+
         if (response.fatal) {
           this.dispose(new Error(response.error))
+
           return
         }
       } else active.resolve(response)
+
       this.dispatch()
     }
+
     worker.onerror = event =>
       this.dispose(new Error(`formatter worker failed: ${event.message}`))
     worker.onmessageerror = () =>
@@ -67,8 +75,10 @@ export class WorkerClient {
     if (token?.isCancellationRequested) return Promise.reject(new Cancelled())
     if (this.queue.length >= 32)
       return Promise.reject(new Error('formatter queue is full; retry later'))
+
     return new Promise((resolve, reject) => {
       const pending: Pending = { id: ++this.nextId, job, resolve, reject }
+
       this.queue.push(pending)
       pending.cancellation = token?.onCancellationRequested(() => {
         this.queue = this.queue.filter(item => item !== pending)
@@ -81,8 +91,10 @@ export class WorkerClient {
 
   private dispatch(): void {
     if (this.active || this.disposed) return
+
     const pending = this.queue.shift()
     if (!pending) return
+
     this.active = pending
     this.timer = setTimeout(
       () =>
@@ -93,6 +105,7 @@ export class WorkerClient {
         ),
       this.timeoutMs,
     )
+
     try {
       this.worker.postMessage({ ...pending.job, id: pending.id })
     } catch (error) {
@@ -105,6 +118,7 @@ export class WorkerClient {
     this.disposed = true
     clearTimeout(this.timer)
     this.worker.terminate()
+
     for (const pending of [
       ...this.queue,
       ...(this.active ? [this.active] : []),
@@ -112,6 +126,7 @@ export class WorkerClient {
       pending.cancellation?.dispose()
       pending.reject(error)
     }
+
     this.queue = []
     this.active = undefined
     this.failed()

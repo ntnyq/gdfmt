@@ -3,6 +3,8 @@
     "target": "ES2022",
     "module": "NodeNext",
     "strict": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
     "noEmit": true,
     "types": ["node", "vscode"]
   },
@@ -10,6 +12,8 @@
     "src/extension.ts",
     "src/server.ts",
     "tests/extension.ts",
-    "tests/marketplace.ts"
+    "tests/marketplace.ts",
+    "scripts/**/*.mts",
+    "tsdown*.config.mts"
   ]
 }

@@ -80,7 +80,7 @@ const status = computed(() => {
 })
 const locatedDiagnostics = computed(() =>
   diagnostics.value.map(diagnostic => ({
-    ...diagnostic,
+    diagnostic,
     position: byteOffsetToPosition(source.value, diagnostic.span.start),
   })),
 )
@@ -382,7 +382,7 @@ function downloadConfig(): void {
       </h2>
       <ul class="tw:space-y-2">
         <li
-          v-for="(diagnostic, index) in locatedDiagnostics"
+          v-for="({ diagnostic, position }, index) in locatedDiagnostics"
           :key="index"
         >
           <button
@@ -390,9 +390,7 @@ function downloadConfig(): void {
             @click="sourceEditor?.revealDiagnostic(diagnostic)"
           >
             <span class="tw:mr-2 tw:font-mono tw:text-destructive"
-              >{{ diagnostic.position.lineNumber }}:{{
-                diagnostic.position.column
-              }}
+              >{{ position.lineNumber }}:{{ position.column }}
               {{ diagnostic.code }}</span
             >{{ diagnostic.message }}
           </button>

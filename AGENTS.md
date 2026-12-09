@@ -12,10 +12,11 @@ Integration tests live in each crate’s `tests/` directory. Shared GDScript fix
 
 Use the development toolchain pinned in `rust-toolchain.toml`; preserve the Rust 1.88 minimum supported version and edition 2024.
 
+- `pnpm test` at the repository root runs the benchmark harness, release tooling, project trials, npm and WASM tarball tests, docs playground, VS Code Web unit tests, desktop and Web Extension Host tests, and desktop and Web Marketplace acceptance. Marketplace acceptance requires internet access and a published stable extension whose `version` and `gdfmtVersion` match `editors/vscode/package.json`.
 - `pnpm typecheck`, `pnpm test:npm`, and `pnpm verify:npm --local`: validate Node scripts, installed tarballs, and current-platform receipts; CI requires the complete `pnpm verify:npm` matrix. Nothing is published by these commands.
 - `pnpm build:wasm`, `pnpm test:wasm`: build the WASM package and test an installed tarball in Node, Chromium and a module Worker. Building requires wasm-pack and the `wasm32-unknown-unknown` target.
-- `pnpm typecheck:vscode:web`, `pnpm test:vscode:web:unit`, `pnpm test:vscode:web`, `pnpm package:vscode:web`: check Web code and lifecycle tests, run the Chromium Web Extension Host against a virtual filesystem and package a browser-only VSIX.
-- `pnpm typecheck:vscode`, `pnpm test:vscode`, `pnpm package:vscode`: check the extension, run the isolated Extension Host suite and package a platform VSIX.
+- `pnpm -C editors/vscode typecheck:web`, `pnpm -C editors/vscode test:web:unit`, `pnpm -C editors/vscode test:web`, `pnpm -C editors/vscode package:web`: check Web code and lifecycle tests, run the Chromium Web Extension Host against a virtual filesystem and package a browser-only VSIX.
+- `pnpm -C editors/vscode typecheck`, `pnpm -C editors/vscode test`, `pnpm -C editors/vscode package`: check the extension, run the isolated Extension Host suite and package a platform VSIX.
 - `cargo build --workspace`: build all workspace members.
 - `cargo run -p gdfmt_cli -- lex tests/compatibility/fixtures/containers.gd`: inspect tokens and lexical diagnostics.
 - `cargo test --workspace --all-features --locked`: run the primary test suite.

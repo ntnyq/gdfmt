@@ -1,0 +1,135 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "eslint",
+    "import",
+    "jsdoc",
+    "node",
+    "oxc",
+    "promise",
+    "typescript",
+    "unicorn",
+    "vue",
+  ],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "warn",
+  },
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/node_modules/**",
+    "**/fixtures/**",
+    "**/__snapshots__/**",
+    "/target/",
+    "/docs/.vitepress/cache/",
+  ],
+  "rules": {
+    "func-style": [
+      "error",
+      "declaration",
+      {
+        "allowArrowFunctions": true,
+      },
+    ],
+    "jsdoc/require-property-type": "off",
+    "no-duplicate-imports": [
+      "error",
+      {
+        "includeExports": false,
+        "allowSeparateTypeImports": true,
+      },
+    ],
+    "one-var": ["error", "never"],
+    // Release and integration tasks perform ordered I/O.
+    "eslint/no-await-in-loop": "off",
+    // Allow local helper scopes and ordinary in-place array operations.
+    "eslint/no-shadow": "off",
+    "unicorn/consistent-function-scoping": "off",
+    "unicorn/no-array-reverse": "off",
+    "unicorn/no-array-sort": "off",
+    "promise/always-return": "off",
+    "eslint/no-underscore-dangle": ["error", { "allow": ["__metadata"] }],
+    "import/no-unassigned-import": [
+      "error",
+      { "allow": ["**/*.css", "monaco-editor/editor/**"] },
+    ],
+  },
+  "overrides": [
+    {
+      "files": ["**/*.config.{js,cjs,mjs,ts,cts,mts}"],
+      "rules": {
+        "sort-keys": "error",
+      },
+    },
+    {
+      "files": [
+        "**/{types,constants,utils}.ts",
+        "**/{types,constants,utils}/*.ts",
+      ],
+      "rules": {
+        "jsdoc/no-blank-blocks": "error",
+        "jsdoc/require-param": "error",
+        "jsdoc/require-param-name": "error",
+        "jsdoc/require-param-description": "error",
+        "jsdoc/require-returns": "error",
+        "jsdoc/require-returns-description": "error",
+      },
+    },
+    {
+      "files": ["**/*.d.{ts,cts,mts}"],
+      "rules": {
+        "unicorn/require-module-specifiers": "off",
+      },
+    },
+    {
+      "files": [
+        "**/*.{spec,test}.{js,jsx,ts,tsx}",
+        "**/*.{spec,test}-d.{ts,tsx}",
+      ],
+      "plugins": ["vitest"],
+      "rules": {
+        "typescript/require-array-sort-compare": "off",
+        "vitest/no-conditional-expect": "off",
+        "vitest/no-standalone-expect": "off",
+        "vitest/require-to-throw-message": "off",
+        "vitest/valid-expect": ["error", { "maxArgs": 2 }],
+      },
+    },
+    {
+      "files": ["editors/vscode/tests/web/worker-client.test.ts"],
+      "plugins": ["vitest"],
+      "rules": {
+        // Rejection assertions are registered before the worker is stopped and awaited later.
+        "vitest/valid-expect": "off",
+      },
+    },
+    {
+      "files": [
+        "docs/.vitepress/theme/components/playground/{formatter.worker,usePlayground}.ts",
+        "editors/vscode/src/web/{formatter-worker,worker-client}.ts",
+        "packages/wasm/examples/worker.mjs",
+        "tests/wasm/package.test.ts",
+      ],
+      "rules": {
+        // Workers use a dedicated message channel and support handler properties.
+        "unicorn/prefer-add-event-listener": "off",
+        "unicorn/require-post-message-target-origin": "off",
+      },
+    },
+    {
+      "files": ["docs/.vitepress/theme/components/playground/monaco.ts"],
+      "rules": {
+        // Vite supplies the default export for the ?worker import.
+        "import/default": "off",
+      },
+    },
+    {
+      "files": ["scripts/release/{marketplace,registry}.ts"],
+      "rules": {
+        // AggregateError already retains the caught errors.
+        "eslint/preserve-caught-error": "off",
+      },
+    },
+  ],
+}

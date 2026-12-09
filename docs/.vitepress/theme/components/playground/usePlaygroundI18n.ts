@@ -6,5 +6,6 @@ export function usePlaygroundI18n() {
   const { lang } = useData()
   const locale = computed(() => (lang.value.startsWith('zh') ? 'zh' : 'en'))
   const t = computed(() => playgroundMessages[locale.value])
+
   return { locale, t }
 }

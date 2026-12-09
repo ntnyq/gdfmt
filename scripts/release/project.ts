@@ -42,6 +42,7 @@ export function readObject(value: unknown): Record<string, unknown> {
     value && typeof value === 'object' && !Array.isArray(value),
     'expected an object',
   )
+
   return Object.fromEntries(Object.entries(value))
 }
 
@@ -62,6 +63,7 @@ export function validateVersion(version: string): void {
     /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/,
     'expected a SemVer version without build metadata',
   )
+
   for (const part of version.split('-')[0].split('.')) {
     assert.ok(
       BigInt(part) <= BigInt(Number.MAX_SAFE_INTEGER),
@@ -78,6 +80,7 @@ export function validateVersion(version: string): void {
 
 export function releaseChannel(version: string): 'next' | 'latest' {
   validateVersion(version)
+
   return version.includes('-') ? 'next' : 'latest'
 }
 
@@ -89,6 +92,7 @@ export function compareVersions(left: string, right: string): number {
   validateVersion(right)
   const parse = (value: string): { core: string[]; prerelease: string[] } => {
     const separator = value.indexOf('-')
+
     return {
       core: (separator < 0 ? value : value.slice(0, separator)).split('.'),
       prerelease: separator < 0 ? [] : value.slice(separator + 1).split('.'),
@@ -96,12 +100,15 @@ export function compareVersions(left: string, right: string): number {
   }
   const a = parse(left)
   const b = parse(right)
+
   for (let index = 0; index < 3; index++) {
     if (BigInt(a.core[index]) !== BigInt(b.core[index]))
       return BigInt(a.core[index]) > BigInt(b.core[index]) ? 1 : -1
   }
+
   if (!a.prerelease.length || !b.prerelease.length)
     return Number(!a.prerelease.length) - Number(!b.prerelease.length)
+
   for (
     let index = 0;
     index < Math.max(a.prerelease.length, b.prerelease.length);
@@ -112,13 +119,17 @@ export function compareVersions(left: string, right: string): number {
     if (first === second) continue
     if (first === undefined || second === undefined)
       return first === undefined ? -1 : 1
+
     const firstNumeric = /^\d+$/.test(first)
     const secondNumeric = /^\d+$/.test(second)
+
     if (firstNumeric && secondNumeric)
       return BigInt(first) > BigInt(second) ? 1 : -1
     if (firstNumeric !== secondNumeric) return firstNumeric ? -1 : 1
+
     return first > second ? 1 : -1
   }
+
   return 0
 }
 
@@ -148,14 +159,17 @@ export function assertCleanReleaseSource(root: string = repositoryRoot): void {
 export function workspaceVersion(source: string): string {
   const lines = source.split(/\r?\n/)
   const start = lines.indexOf('[workspace.package]')
+
   assert.ok(start >= 0, 'missing workspace.package section')
   const section = lines
     .slice(start + 1)
     .join('\n')
     .split(/^\[/m)[0]
   const version = section.match(/^version = "([^"]+)"$/m)?.[1]
+
   assert.ok(version, 'missing workspace.package.version')
   validateVersion(version)
+
   return version
 }
 
@@ -168,13 +182,16 @@ export function checkRelease(
 ): string {
   const cargo = readFileSync(resolve(root, 'Cargo.toml'), 'utf8')
   const version = workspaceVersion(cargo)
+
   if (tag !== undefined)
     assert.equal(
       tag,
       `v${version}`,
       'release tag must match the package version',
     )
+
   const manifest = readJson(resolve(root, 'packages/gdfmt/package.json'))
+
   assert.equal(manifest.name, publicNpmPackage)
   assert.equal(manifest.version, version, 'Cargo/npm version mismatch')
   assert.notEqual(
@@ -188,8 +205,10 @@ export function checkRelease(
     'git+https://github.com/ntnyq/gdfmt.git',
     'npm repository must match the Trusted Publisher repository',
   )
+
   if (hasWasmHost(root)) {
     const wasm = readJson(resolve(root, 'packages/wasm/package.json'))
+
     assert.equal(wasm.name, wasmNpmPackage)
     assert.equal(wasm.version, version, 'Cargo/WASM version mismatch')
     assert.notEqual(wasm.private, true)
@@ -199,6 +218,7 @@ export function checkRelease(
       'git+https://github.com/ntnyq/gdfmt.git',
     )
     const extension = readJson(resolve(root, 'editors/vscode/package.json'))
+
     assert.equal(
       extension.gdfmtVersion,
       version,
@@ -211,17 +231,22 @@ export function checkRelease(
     )
     validateVersion(extension.version)
   }
+
   const targets: unknown = JSON.parse(
     readFileSync(resolve(root, 'packages/gdfmt/src/targets.json'), 'utf8'),
   )
+
   assert.ok(Array.isArray(targets))
   const expected = Object.fromEntries(
     targets.map(target => {
       const id = readObject(target).id
+
       assert.equal(typeof id, 'string')
+
       return [`@gdfmt/${id}`, version]
     }),
   )
+
   assert.deepEqual(
     manifest.optionalDependencies,
     expected,
@@ -236,8 +261,10 @@ export function checkRelease(
       ),
     ),
   )
+
   assert.ok(Array.isArray(metadata.packages))
   const packages = metadata.packages.map(readObject)
+
   assert.deepEqual(
     packages.map(item => item.name).sort(),
     [
@@ -251,24 +278,29 @@ export function checkRelease(
   const lock = readFileSync(resolve(root, 'Cargo.lock'), 'utf8')
     .split('[[package]]')
     .slice(1)
+
   for (const item of packages) {
     assert.ok(typeof item.name === 'string')
     const name = item.name
+
     assert.equal(item.version, version, `${item.name} version mismatch`)
     const locked = lock.find(
       block =>
         block.match(/^name = "([^"]+)"$/m)?.[1] === item.name &&
         !/^source = /m.test(block),
     )
+
     assert.equal(
       locked?.match(/^version = "([^"]+)"$/m)?.[1],
       version,
       `${item.name} Cargo.lock version mismatch`,
     )
+
     if (!publicCrates.includes(name)) {
       assert.deepEqual(item.publish, [], `${item.name} must remain unpublished`)
       continue
     }
+
     assert.deepEqual(
       item.publish,
       ['crates-io'],
@@ -290,17 +322,20 @@ export function checkRelease(
       `${name} license must match the workspace`,
     )
     assert.ok(Array.isArray(item.dependencies))
+
     for (const dependency of item.dependencies.map(readObject)) {
       if (
         typeof dependency.name !== 'string' ||
         !publicCrates.includes(dependency.name)
       )
         continue
+
       assert.equal(
         dependency.req,
         `=${version}`,
         `${item.name} → ${dependency.name} must use the exact workspace version`,
       )
+
       if (dependency.kind !== 'dev')
         assert.ok(
           publicCrates.indexOf(dependency.name) < publicCrates.indexOf(name),
@@ -308,6 +343,7 @@ export function checkRelease(
         )
     }
   }
+
   assert.equal(
     readFileSync(
       resolve(root, 'crates/gdfmt_parser/LICENSE-THIRD-PARTY'),
@@ -316,5 +352,6 @@ export function checkRelease(
     readFileSync(resolve(root, 'LICENSE-THIRD-PARTY'), 'utf8'),
     'parser attribution must match the workspace',
   )
+
   return version
 }

@@ -1,4 +1,3 @@
-import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
@@ -11,7 +10,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test } from 'node:test'
+import { assert, expect, test } from 'vitest'
 import { metadata, targets } from '../../scripts/npm/build.ts'
 import { verifyArtifacts } from '../../scripts/npm/verify-artifacts.ts'
 import {
@@ -42,19 +41,24 @@ function fixture(): { directory: string; matrix: string; frozen: string } {
   const matrix = join(directory, 'matrix')
   const frozen = join(directory, 'frozen')
   const staging = join(directory, 'staging')
+
   mkdirSync(join(staging, 'package'), { recursive: true })
   const root = join(directory, `gdfmt-${metadata.version}.tgz`)
+
   writeJson(join(staging, 'package/package.json'), metadata)
   execFileSync('tar', ['-czf', root, '-C', staging, 'package'])
+
   for (const target of targets) {
-    for (const node of ['22.13.0', '24.0.0']) {
+    for (const node of ['22.13.0', '24.0.0', '26.0.0']) {
       const destination = join(matrix, `npm-${target.id}-${node}`)
+
       mkdirSync(destination, { recursive: true })
       copyFileSync(root, join(destination, `gdfmt-${metadata.version}.tgz`))
       const native = join(
         destination,
         `gdfmt-${target.id}-${metadata.version}.tgz`,
       )
+
       writeJson(join(staging, 'package/package.json'), {
         name: `@gdfmt/${target.id}`,
         version: metadata.version,
@@ -86,13 +90,16 @@ function fixture(): { directory: string; matrix: string; frozen: string } {
       })
     }
   }
+
   const wasmDirectory = join(matrix, 'npm-wasm')
+
   mkdirSync(wasmDirectory, { recursive: true })
   writeJson(
     join(staging, 'package/package.json'),
     readJson(join(repositoryRoot, 'packages/wasm/package.json')),
   )
   const wasmFile = `gdfmt-wasm-${metadata.version}.tgz`
+
   execFileSync('tar', [
     '-czf',
     join(wasmDirectory, wasmFile),
@@ -114,6 +121,7 @@ function fixture(): { directory: string; matrix: string; frozen: string } {
     passed: true,
     published: false,
   })
+
   return { directory, matrix, frozen }
 }
 
@@ -137,7 +145,7 @@ function fakePublisher(frozen: string): {
       versions.set(entry.name, { dist: { integrity: entry.integrity } })
     },
     wait: async (name, _version, integrity) => {
-      assert.equal(readObject(versions.get(name)?.dist).integrity, integrity)
+      expect(readObject(versions.get(name)?.dist).integrity).toBe(integrity)
       writes.push(`verified:${name}`)
     },
     promote: (name, version) => {
@@ -145,41 +153,45 @@ function fakePublisher(frozen: string): {
       channels.set(name, version)
     },
     waitChannel: async (name, _channel, version) => {
-      assert.equal(channels.get(name), version)
+      expect(channels.get(name)).toBe(version)
     },
     verifyConsumer: () => {
       writes.push('consumer')
     },
   }
+
   return { operations, writes, versions, channels }
 }
 
 test('complete matrices freeze exactly seven packages and reject missing, changed and foreign receipts', async () => {
   const files = fixture()
+
   try {
     await prepareRelease(files.matrix, files.frozen)
     const release = validateFrozenRelease(files.frozen)
-    assert.equal(release.packages.length, 7)
+
+    expect(release.packages.length).toBe(7)
     const receiptPath = join(
       files.matrix,
-      `npm-${targets[0].id}-22.13.0/acceptance.json`,
+      `npm-${targets[0].id}-26.0.0/acceptance.json`,
     )
     const original = readFileSync(receiptPath, 'utf8')
     const receipt = readObject(JSON.parse(original))
+
     writeJson(receiptPath, { ...receipt, revision: '0'.repeat(40) })
-    await assert.rejects(() => verifyArtifacts(files.matrix), /release commit/)
+    await expect(verifyArtifacts(files.matrix)).rejects.toThrow(
+      /release commit/,
+    )
     writeFileSync(receiptPath, original)
     writeJson(receiptPath, { ...receipt, cleanSource: false })
-    await assert.rejects(() => verifyArtifacts(files.matrix), /clean source/)
+    await expect(verifyArtifacts(files.matrix)).rejects.toThrow(/clean source/)
     writeFileSync(receiptPath, original)
     rmSync(receiptPath)
-    await assert.rejects(
-      () => prepareRelease(files.matrix, files.frozen),
+    await expect(prepareRelease(files.matrix, files.frozen)).rejects.toThrow(
       /ENOENT/,
     )
     writeFileSync(join(files.frozen, release.packages[0].file), 'changed bytes')
-    assert.throws(
-      () => validateFrozenRelease(files.frozen),
+    expect(() => validateFrozenRelease(files.frozen)).toThrow(
       /frozen tarball changed/,
     )
   } finally {
@@ -190,6 +202,7 @@ test('complete matrices freeze exactly seven packages and reject missing, change
 test('recovery validates artifacts against the explicit clean source commit rather than the tooling commit', async () => {
   const files = fixture()
   const source = join(files.directory, 'source')
+
   try {
     await prepareRelease(files.matrix, files.frozen)
     execFileSync('git', [
@@ -209,10 +222,12 @@ test('recovery validates artifacts against the explicit clean source commit rath
         name => `${name === 'xtask' ? 'xtask' : `crates/${name}`}/Cargo.toml`,
       ),
     ]
+
     for (const file of manifests) {
       mkdirSync(join(source, file, '..'), { recursive: true })
       copyFileSync(join(repositoryRoot, file), join(source, file))
     }
+
     mkdirSync(join(source, 'crates/gdfmt_wasm/src'), { recursive: true })
     writeFileSync(join(source, 'crates/gdfmt_wasm/src/lib.rs'), '')
     execFileSync('git', ['add', '--all'], { cwd: source })
@@ -233,19 +248,19 @@ test('recovery validates artifacts against the explicit clean source commit rath
     const manifestPath = join(files.frozen, 'release.json')
     const manifest = readObject(JSON.parse(readFileSync(manifestPath, 'utf8')))
     const revision = gitRevision(source)
+
     writeJson(manifestPath, {
       ...manifest,
       revision,
       matrix: { ...readObject(manifest.matrix), revision },
       wasm: { ...readObject(manifest.wasm), revision },
     })
-    assert.equal(validateFrozenRelease(files.frozen, source).revision, revision)
-    assert.throws(() => validateFrozenRelease(files.frozen))
+    expect(validateFrozenRelease(files.frozen, source).revision).toBe(revision)
+    expect(() => validateFrozenRelease(files.frozen)).toThrow()
     writeFileSync(join(source, 'untracked'), 'dirty source')
-    await assert.rejects(
-      () => publishNpm(files.frozen, true, undefined, source),
-      /clean checkout/,
-    )
+    await expect(
+      publishNpm(files.frozen, true, undefined, source),
+    ).rejects.toThrow(/clean checkout/)
   } finally {
     rmSync(files.directory, { recursive: true, force: true })
   }
@@ -253,26 +268,26 @@ test('recovery validates artifacts against the explicit clean source commit rath
 
 test('npm plans never write, publishes platforms first, and only promotes a complete set', async () => {
   const files = fixture()
+
   try {
     await prepareRelease(files.matrix, files.frozen)
     const fake = fakePublisher(files.frozen)
+
     await publishNpm(files.frozen, false, fake.operations)
-    assert.equal(fake.writes.length, 0)
+    expect(fake.writes.length).toBe(0)
     await publishNpm(files.frozen, true, fake.operations)
     const publishes = fake.writes.filter(value => value.startsWith('publish:'))
-    assert.equal(publishes.length, 7)
-    assert.equal(publishes.at(-1), `publish:${metadata.name}`)
-    assert.ok(
+
+    expect(publishes.length).toBe(7)
+    expect(publishes.at(-1)).toBe(`publish:${metadata.name}`)
+    assert.isOk(
       fake.writes.indexOf('promote:@gdfmt/darwin-arm64') >
         fake.writes.indexOf('consumer'),
     )
-    assert.equal(fake.writes.at(-1), `promote:${metadata.name}`)
+    expect(fake.writes.at(-1)).toBe(`promote:${metadata.name}`)
     fake.writes.length = 0
     await publishNpm(files.frozen, true, fake.operations)
-    assert.equal(
-      fake.writes.some(value => value.startsWith('publish:')),
-      false,
-    )
+    expect(fake.writes.some(value => value.startsWith('publish:'))).toBe(false)
   } finally {
     rmSync(files.directory, { recursive: true, force: true })
   }
@@ -280,17 +295,17 @@ test('npm plans never write, publishes platforms first, and only promotes a comp
 
 test('WASM release guards reject dirty, foreign and changed browser artifacts', async () => {
   const files = fixture()
+
   try {
     const path = join(files.matrix, 'npm-wasm/acceptance.json')
     const receipt = readJson(path)
+
     writeJson(path, { ...receipt, cleanSource: false })
-    await assert.rejects(
-      () => prepareRelease(files.matrix, files.frozen),
+    await expect(prepareRelease(files.matrix, files.frozen)).rejects.toThrow(
       /clean source/,
     )
     writeJson(path, { ...receipt, revision: '0'.repeat(40) })
-    await assert.rejects(
-      () => prepareRelease(files.matrix, files.frozen),
+    await expect(prepareRelease(files.matrix, files.frozen)).rejects.toThrow(
       /release commit/,
     )
     writeJson(path, receipt)
@@ -298,8 +313,7 @@ test('WASM release guards reject dirty, foreign and changed browser artifacts', 
       join(files.matrix, 'npm-wasm', `gdfmt-wasm-${metadata.version}.tgz`),
       'changed bytes',
     )
-    await assert.rejects(
-      () => prepareRelease(files.matrix, files.frozen),
+    await expect(prepareRelease(files.matrix, files.frozen)).rejects.toThrow(
       /tested bytes/,
     )
   } finally {
@@ -309,7 +323,12 @@ test('WASM release guards reject dirty, foreign and changed browser artifacts', 
 
 test('legacy six-package frozen releases remain recoverable against their original source', async () => {
   const files = fixture()
+  const legacyMetadata = {
+    ...metadata,
+    engines: { node: '^22.13.0 || ^24.0.0' },
+  }
   const source = join(files.directory, 'original-source')
+
   try {
     await prepareRelease(files.matrix, files.frozen)
     execFileSync('git', [
@@ -319,6 +338,7 @@ test('legacy six-package frozen releases remain recoverable against their origin
       repositoryRoot,
       source,
     ])
+
     // A version bump may still be uncommitted. Match the synthetic archives to
     // their source manifests instead of inheriting the clone's older version.
     for (const file of [
@@ -335,6 +355,8 @@ test('legacy six-package frozen releases remain recoverable against their origin
       mkdirSync(join(source, file, '..'), { recursive: true })
       copyFileSync(join(repositoryRoot, file), join(source, file))
     }
+
+    writeJson(join(source, 'packages/gdfmt/package.json'), legacyMetadata)
     // Model the original source contract without the optional WASM host.
     rmSync(join(source, 'crates/gdfmt_wasm'), { recursive: true, force: true })
     rmSync(join(source, 'packages/wasm'), { recursive: true, force: true })
@@ -357,18 +379,51 @@ test('legacy six-package frozen releases remain recoverable against their origin
     )
     const path = join(files.frozen, 'release.json')
     const manifest = readJson(path)
-    assert.ok(Array.isArray(manifest.packages))
+
+    assert.isOk(Array.isArray(manifest.packages))
     delete manifest.wasm
     manifest.revision = gitRevision(source)
     manifest.matrix = {
       ...readObject(manifest.matrix),
       revision: manifest.revision,
     }
-    manifest.packages = manifest.packages.filter(
-      entry => readObject(entry).name !== '@gdfmt/wasm',
-    )
+    const packages = manifest.packages
+      .map(readObject)
+      .filter(entry => entry.name !== '@gdfmt/wasm')
+
+    manifest.packages = packages
+    const rootFile = `gdfmt-${metadata.version}.tgz`
+    const staging = join(files.directory, 'staging')
+
+    writeJson(join(staging, 'package/package.json'), legacyMetadata)
+    execFileSync('tar', [
+      '-czf',
+      join(files.frozen, rootFile),
+      '-C',
+      staging,
+      'package/package.json',
+    ])
+    const rootDigest = createHash('sha512')
+      .update(readFileSync(join(files.frozen, rootFile)))
+      .digest()
+    const root = packages.find(entry => entry.file === rootFile)
+
+    assert.isOk(root)
+    root.integrity = `sha512-${rootDigest.toString('base64')}`
+    const matrix = readObject(manifest.matrix)
+
+    assert.isOk(Array.isArray(matrix.receipts))
+    const receipts = matrix.receipts
+      .map(readObject)
+      .filter(receipt => receipt.node !== 'v26.0.0')
+    const rootSha512 = rootDigest.toString('hex')
+
+    for (const receipt of receipts) receipt.rootSha512 = rootSha512
+
+    matrix.receipts = receipts
+    manifest.matrix = matrix
     writeJson(path, manifest)
-    assert.equal(validateFrozenRelease(files.frozen, source).packages.length, 6)
+    expect(validateFrozenRelease(files.frozen, source).packages.length).toBe(6)
   } finally {
     rmSync(files.directory, { recursive: true, force: true })
   }
@@ -376,58 +431,47 @@ test('legacy six-package frozen releases remain recoverable against their origin
 
 test('npm integrity conflicts, newer channels and platform failures prevent root publication', async () => {
   const files = fixture()
+
   try {
     await prepareRelease(files.matrix, files.frozen)
     const fake = fakePublisher(files.frozen)
+
     fake.versions.set(metadata.name, { dist: { integrity: 'sha512-conflict' } })
-    await assert.rejects(
-      () => publishNpm(files.frozen, true, fake.operations),
-      /registry integrity differs/,
-    )
-    assert.equal(fake.writes.length, 0)
+    await expect(
+      publishNpm(files.frozen, true, fake.operations),
+    ).rejects.toThrow(/registry integrity differs/)
+    expect(fake.writes.length).toBe(0)
     fake.versions.clear()
-    await assert.rejects(
-      () =>
-        publishNpm(files.frozen, true, {
-          ...fake.operations,
-          package: async () => ({
-            'dist-tags': { next: '999.0.0', latest: '999.0.0' },
-          }),
+    await expect(
+      publishNpm(files.frozen, true, {
+        ...fake.operations,
+        package: async () => ({
+          'dist-tags': { next: '999.0.0', latest: '999.0.0' },
         }),
-      /backwards/,
-    )
-    assert.equal(fake.writes.length, 0)
-    await assert.rejects(
-      () =>
-        publishNpm(files.frozen, true, {
-          ...fake.operations,
-          wait: async () => {
-            throw new Error('platform unavailable')
-          },
-        }),
-      /platform unavailable/,
-    )
-    assert.equal(fake.writes.includes(`publish:${metadata.name}`), false)
-    assert.equal(
-      fake.writes.some(value => value.startsWith('promote:')),
-      false,
-    )
+      }),
+    ).rejects.toThrow(/backwards/)
+    expect(fake.writes.length).toBe(0)
+    await expect(
+      publishNpm(files.frozen, true, {
+        ...fake.operations,
+        wait: async () => {
+          throw new Error('platform unavailable')
+        },
+      }),
+    ).rejects.toThrow(/platform unavailable/)
+    expect(fake.writes.includes(`publish:${metadata.name}`)).toBe(false)
+    expect(fake.writes.some(value => value.startsWith('promote:'))).toBe(false)
     fake.writes.length = 0
     fake.versions.clear()
-    await assert.rejects(
-      () =>
-        publishNpm(files.frozen, true, {
-          ...fake.operations,
-          verifyConsumer: async () => {
-            throw new Error('consumer failed')
-          },
-        }),
-      /consumer failed/,
-    )
-    assert.equal(
-      fake.writes.some(value => value.startsWith('promote:')),
-      false,
-    )
+    await expect(
+      publishNpm(files.frozen, true, {
+        ...fake.operations,
+        verifyConsumer: async () => {
+          throw new Error('consumer failed')
+        },
+      }),
+    ).rejects.toThrow(/consumer failed/)
+    expect(fake.writes.some(value => value.startsWith('promote:'))).toBe(false)
   } finally {
     rmSync(files.directory, { recursive: true, force: true })
   }
@@ -438,48 +482,43 @@ test('only registry 404 responses are treated as a missing version', async () =>
     (status: number): typeof fetch =>
     async () =>
       new Response('{}', { status })
-  assert.equal(
+
+  expect(
     await registryJson('https://example.invalid/package', response(404)),
-    undefined,
-  )
+  ).toBe(undefined)
+
   for (const status of [401, 403, 429, 500])
-    await assert.rejects(
-      () =>
-        registryJson(
-          'https://example.invalid/package',
-          response(status),
-          async () => {},
-        ),
-      /registry request failed/,
-    )
+    await expect(
+      registryJson(
+        'https://example.invalid/package',
+        response(status),
+        async () => {},
+      ),
+    ).rejects.toThrow(/registry request failed/)
 })
 
 test('a newer platform channel or channel changes during uploads cannot be rolled back', async () => {
   const files = fixture()
+
   try {
     await prepareRelease(files.matrix, files.frozen)
     const fake = fakePublisher(files.frozen)
+
     fake.channels.set('@gdfmt/darwin-arm64', '999.0.0')
-    await assert.rejects(
-      () => publishNpm(files.frozen, true, fake.operations),
-      /backwards/,
-    )
-    assert.equal(fake.writes.length, 0)
+    await expect(
+      publishNpm(files.frozen, true, fake.operations),
+    ).rejects.toThrow(/backwards/)
+    expect(fake.writes.length).toBe(0)
     fake.channels.clear()
-    await assert.rejects(
-      () =>
-        publishNpm(files.frozen, true, {
-          ...fake.operations,
-          verifyConsumer: () => {
-            fake.channels.set('@gdfmt/darwin-arm64', '999.0.0')
-          },
-        }),
-      /backwards/,
-    )
-    assert.equal(
-      fake.writes.some(value => value.startsWith('promote:')),
-      false,
-    )
+    await expect(
+      publishNpm(files.frozen, true, {
+        ...fake.operations,
+        verifyConsumer: () => {
+          fake.channels.set('@gdfmt/darwin-arm64', '999.0.0')
+        },
+      }),
+    ).rejects.toThrow(/backwards/)
+    expect(fake.writes.some(value => value.startsWith('promote:'))).toBe(false)
   } finally {
     rmSync(files.directory, { recursive: true, force: true })
   }
@@ -487,22 +526,22 @@ test('a newer platform channel or channel changes during uploads cannot be rolle
 
 test('npm resumes a partially promoted set without uploading or rewriting completed channels', async () => {
   const files = fixture()
+
   try {
     await prepareRelease(files.matrix, files.frozen)
     const fake = fakePublisher(files.frozen)
     const failed = '@gdfmt/win32-x64-msvc'
-    await assert.rejects(
-      () =>
-        publishNpm(files.frozen, true, {
-          ...fake.operations,
-          promote: (name, version, channel) => {
-            if (name === failed) throw new Error('temporary promotion failure')
-            fake.operations.promote(name, version, channel)
-          },
-        }),
-      AggregateError,
-    )
-    assert.equal(fake.channels.has(metadata.name), false)
+
+    await expect(
+      publishNpm(files.frozen, true, {
+        ...fake.operations,
+        promote: (name, version, channel) => {
+          if (name === failed) throw new Error('temporary promotion failure')
+          fake.operations.promote(name, version, channel)
+        },
+      }),
+    ).rejects.toThrow(AggregateError)
+    expect(fake.channels.has(metadata.name)).toBe(false)
     fake.writes.length = 0
     await publishNpm(files.frozen, true, {
       ...fake.operations,
@@ -511,14 +550,14 @@ test('npm resumes a partially promoted set without uploading or rewriting comple
           'existing immutable versions were already verified during preflight',
         ),
     })
-    assert.deepEqual(
+    expect(
       fake.writes.filter(value => value.startsWith('promote:')),
-      [`promote:${failed}`, 'promote:@gdfmt/wasm', `promote:${metadata.name}`],
-    )
-    assert.equal(
-      fake.writes.some(value => value.startsWith('publish:')),
-      false,
-    )
+    ).toStrictEqual([
+      `promote:${failed}`,
+      'promote:@gdfmt/wasm',
+      `promote:${metadata.name}`,
+    ])
+    expect(fake.writes.some(value => value.startsWith('publish:'))).toBe(false)
   } finally {
     rmSync(files.directory, { recursive: true, force: true })
   }
@@ -526,9 +565,11 @@ test('npm resumes a partially promoted set without uploading or rewriting comple
 
 test('npm confirms a committed upload even when the publishing CLI reports an error', async () => {
   const files = fixture()
+
   try {
     await prepareRelease(files.matrix, files.frozen)
     const fake = fakePublisher(files.frozen)
+
     await publishNpm(files.frozen, true, {
       ...fake.operations,
       publish: (entry, directory) => {
@@ -536,11 +577,10 @@ test('npm confirms a committed upload even when the publishing CLI reports an er
         throw new Error('connection lost after upload')
       },
     })
-    assert.equal(
+    expect(
       fake.writes.filter(value => value.startsWith('publish:')).length,
-      7,
-    )
-    assert.equal(fake.writes.at(-1), `promote:${metadata.name}`)
+    ).toBe(7)
+    expect(fake.writes.at(-1)).toBe(`promote:${metadata.name}`)
   } finally {
     rmSync(files.directory, { recursive: true, force: true })
   }
@@ -548,6 +588,7 @@ test('npm confirms a committed upload even when the publishing CLI reports an er
 
 test('asynchronous registry processing overlaps platforms and gates root on visible platforms', async () => {
   const files = fixture()
+
   try {
     await prepareRelease(files.matrix, files.frozen)
     const fake = fakePublisher(files.frozen)
@@ -555,23 +596,25 @@ test('asynchronous registry processing overlaps platforms and gates root on visi
     const verified = new Set<string>()
     let time = 0
     const latency = 180_000
+
     await publishNpm(files.frozen, true, {
       ...fake.operations,
       publish: entry => {
-        if (entry.name === metadata.name) assert.equal(verified.size, 6)
+        if (entry.name === metadata.name) expect(verified.size).toBe(6)
         availableAt.set(entry.name, time + latency)
         fake.operations.publish(entry, files.frozen)
       },
       wait: async (name, version, integrity) => {
         const visible = availableAt.get(name)
-        assert.ok(visible !== undefined)
+
+        assert.isOk(visible !== undefined)
         time = Math.max(time, visible)
         await fake.operations.wait(name, version, integrity)
         verified.add(name)
       },
     })
-    assert.equal(time, 2 * latency)
-    assert.equal(verified.size, 7)
+    expect(time).toBe(2 * latency)
+    expect(verified.size).toBe(7)
   } finally {
     rmSync(files.directory, { recursive: true, force: true })
   }

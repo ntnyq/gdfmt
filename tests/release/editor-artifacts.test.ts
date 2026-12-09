@@ -1,9 +1,8 @@
-import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { mkdtemp, mkdir, writeFile, rm, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test } from 'node:test'
+import { assert, expect, test } from 'vitest'
 import { targets, metadata } from '../../scripts/npm/build.ts'
 import { prepareEditors } from '../../scripts/release/editor-artifacts.ts'
 import {
@@ -14,14 +13,18 @@ import {
 
 test('editor freeze binds all VSIX targets to tested bytes and the clean core revision', async () => {
   const root = await mkdtemp(join(tmpdir(), 'gdfmt-editor-artifacts-'))
+
   try {
     const source = join(root, 'source')
     const destination = join(root, 'frozen')
+
     for (const target of targets) {
       const directory = join(source, `vscode-${target.id}`)
+
       await mkdir(directory, { recursive: true })
       const file = `gdfmt-${metadata.version}-${target.id}.vsix`
       const bytes = `synthetic VSIX ${target.id}`
+
       await writeFile(join(directory, file), bytes)
       await writeFile(
         join(directory, 'acceptance.json'),
@@ -44,10 +47,13 @@ test('editor freeze binds all VSIX targets to tested bytes and the clean core re
         }),
       )
     }
+
     const webDirectory = join(source, 'vscode-web')
+
     await mkdir(webDirectory, { recursive: true })
     const webFile = `gdfmt-${metadata.version}-web.vsix`
     const webBytes = 'synthetic Web VSIX'
+
     await writeFile(join(webDirectory, webFile), webBytes)
     const web = {
       schemaVersion: 1,
@@ -66,12 +72,12 @@ test('editor freeze binds all VSIX targets to tested bytes and the clean core re
       published: false,
     }
     const webReceiptPath = join(webDirectory, 'acceptance.json')
+
     await writeFile(
       webReceiptPath,
       JSON.stringify({ ...web, webExtensionHostPassed: false }),
     )
-    await assert.rejects(
-      () => prepareEditors(source, destination),
+    await expect(prepareEditors(source, destination)).rejects.toThrow(
       /Web Extension Host/,
     )
     await writeFile(webReceiptPath, JSON.stringify(web))
@@ -79,32 +85,33 @@ test('editor freeze binds all VSIX targets to tested bytes and the clean core re
     const manifest: unknown = JSON.parse(
       await readFile(join(destination, 'editors.json'), 'utf8'),
     )
-    assert.ok(
+
+    assert.isOk(
       manifest &&
         typeof manifest === 'object' &&
         'receipts' in manifest &&
         Array.isArray(manifest.receipts),
     )
-    assert.equal(manifest.receipts.length, targets.length + 1)
+    expect(manifest.receipts.length).toBe(targets.length + 1)
     const directory = join(source, `vscode-${targets[0].id}`)
     const receiptPath = join(directory, 'acceptance.json')
     const receipt = readJson(receiptPath)
+
     for (const installedVsixPassed of [false, undefined]) {
       await writeFile(
         receiptPath,
         JSON.stringify({ ...receipt, installedVsixPassed }),
       )
-      await assert.rejects(
-        () => prepareEditors(source, destination),
+      await expect(prepareEditors(source, destination)).rejects.toThrow(
         /installed VSIX acceptance/,
       )
     }
+
     await writeFile(
       receiptPath,
       JSON.stringify({ ...receipt, cleanSource: false }),
     )
-    await assert.rejects(
-      () => prepareEditors(source, destination),
+    await expect(prepareEditors(source, destination)).rejects.toThrow(
       /clean source/,
     )
     await writeFile(receiptPath, JSON.stringify(receipt))
@@ -112,8 +119,7 @@ test('editor freeze binds all VSIX targets to tested bytes and the clean core re
       join(directory, `gdfmt-${metadata.version}-${targets[0].id}.vsix`),
       'changed bytes',
     )
-    await assert.rejects(
-      () => prepareEditors(source, destination),
+    await expect(prepareEditors(source, destination)).rejects.toThrow(
       /VSIX must match/,
     )
   } finally {

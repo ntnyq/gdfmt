@@ -45,6 +45,7 @@ function validateCrateSource(
     ),
   )
   const git = readObject(source.git)
+
   assert.equal(git.sha1, revision, `${name} archive belongs to another commit`)
   assert.equal(
     git.dirty ?? false,
@@ -68,10 +69,13 @@ export async function prepareCrates(
 ): Promise<void> {
   const version = checkRelease(root)
   const revision = gitRevision(root)
+
   await mkdir(destination, { recursive: true })
   const packages: FrozenCrate[] = []
+
   for (const name of publicCrates) {
     const file = `${name}-${version}.crate`
+
     validateCrateSource(join(source, file), name, version, revision)
     await copyFile(join(source, file), join(destination, file))
     packages.push({
@@ -80,6 +84,7 @@ export async function prepareCrates(
       checksum: crateChecksum(join(destination, file)),
     })
   }
+
   await writeFile(
     join(destination, 'crates.json'),
     `${JSON.stringify({ schemaVersion: 1, version, revision, packages }, null, 2)}\n`,
@@ -94,6 +99,7 @@ export function validateFrozenCrates(
   const version = checkRelease(root)
   const revision = gitRevision(root)
   const manifest = readJson(join(directory, 'crates.json'))
+
   assert.equal(manifest.schemaVersion, 1)
   assert.equal(manifest.version, version)
   assert.equal(
@@ -107,6 +113,7 @@ export function validateFrozenCrates(
     name,
     file: `${name}-${version}.crate`,
   }))
+
   assert.deepEqual(
     entries.map(entry => ({ name: entry.name, file: entry.file })),
     expected,
@@ -115,13 +122,16 @@ export function validateFrozenCrates(
   const packages = expected.map((entry, index) => {
     const path = join(directory, entry.file)
     const checksum = crateChecksum(path)
+
     assert.equal(
       entries[index].checksum,
       checksum,
       `frozen crate changed: ${entry.name}`,
     )
     validateCrateSource(path, entry.name, version, revision)
-    return { ...entry, checksum }
+
+    return { name: entry.name, file: entry.file, checksum }
   })
+
   return { version, revision, packages }
 }

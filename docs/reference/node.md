@@ -85,7 +85,7 @@ Here `span` is a diagnostic's source range. Convert offsets to UTF-16 explicitly
 
 ## Runtime and native packages
 
-The package declares Node **22.13+ on 22.x**, or **24.x**, using Node-API 4.
+The package declares Node **22.13+ on 22.x**, **24.x**, and **26.x**, using Node-API 4.
 
 | Platform package        | Rust target                 |
 | ----------------------- | --------------------------- |
@@ -95,7 +95,7 @@ The package declares Node **22.13+ on 22.x**, or **24.x**, using Node-API 4.
 | `@gdfmt/linux-x64-gnu`  | `x86_64-unknown-linux-gnu`  |
 | `@gdfmt/linux-x64-musl` | `x86_64-unknown-linux-musl` |
 
-The [recorded artifact matrix](https://github.com/ntnyq/gdfmt/blob/main/tests/npm/acceptance.json) covers these five targets on Node 22.13.0 and 24.0.0. Each release must pass the complete matrix for its own artifacts. Keep optional dependencies enabled: the loader checks OS, CPU, libc, package version and compiled target. Missing, mismatched, corrupt or unsupported native packages produce an error. There is no install-time compilation or additional binary download. Linux glibc artifacts target Ubuntu 24.04; older glibc versions are not validated.
+Each release verifies these five targets on Node 22.13.0, 24.0.0, and 26.0.0. The [archived artifact matrix](https://github.com/ntnyq/gdfmt/blob/main/tests/npm/acceptance.json) records the Node 22.13.0 and 24.0.0 results for its specific revision. Keep optional dependencies enabled: the loader checks OS, CPU, libc, package version and compiled target. Missing, mismatched, corrupt or unsupported native packages produce an error. There is no install-time compilation or additional binary download. Linux glibc artifacts target Ubuntu 24.04; older glibc versions are not validated.
 
 The package's `gdfmt` executable uses the same Rust runner as the standalone [CLI](/reference/cli).
 `@gdfmt/gdfmt/schema.json` exports the configuration JSON Schema; for example,

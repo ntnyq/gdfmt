@@ -5,7 +5,7 @@ Node installation is required. Supports desktop VS Code, SSH, WSL and containers
 on the published native targets. A separate Web VSIX uses the same validated
 Rust core through the existing WASM package in a Worker.
 
-Source builds require the pinned Rust toolchain, Node 22.13+ on 22.x or Node 24.x,
+Source builds require the pinned Rust toolchain, Node 22.18+ on 22.x, Node 24.11+ on 24.x, or Node 26+,
 and the pnpm version in the root `package.json`. Run
 `pnpm install --frozen-lockfile` before building. Web builds also need wasm-pack
 and the `wasm32-unknown-unknown` target; see
@@ -17,7 +17,7 @@ on desktop or Web. Stable extension **0.2.1** bundles core **0.1.0**. Desktop CL
 `code --install-extension ntnyq.gdfmt`. To switch from an older prerelease, choose
 **Switch to Release Version**, or add `--force` to that command.
 
-Alternatively, build a local VSIX with `pnpm package:vscode` in the repository root, then run
+Alternatively, build a local VSIX with `pnpm -C editors/vscode package` in the repository root, then run
 **Extensions: Install from VSIX**. Select gdfmt explicitly when Godot Tools or
 another formatter is installed:
 
@@ -62,7 +62,7 @@ workspaces only the bundled program runs, using normal project config discovery.
 
 ## VS Code Web
 
-Build with `pnpm package:vscode:web`; the Web artifact is under
+Build with `pnpm -C editors/vscode package:web`; the Web artifact is under
 `target/editors/web/`. Browser-only VS Code 1.96.4 does not offer local VSIX
 installation without a local/remote extension-management server. Use the existing
 Gallery stable release or the [documented development/sideloading routes](https://github.com/ntnyq/gdfmt/blob/main/docs/guide/integrations.md#vs-code-web).

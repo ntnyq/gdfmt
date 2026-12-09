@@ -20,6 +20,7 @@ export function validateNpmRuntime(
     compatibility.version,
     `release publication requires pinned npm ${compatibility.version}; review the temporary dist-tag patch before upgrading (RELEASING.md)`,
   )
+
   if (environment.GITHUB_ACTIONS === 'true') {
     assert.ok(
       environment.ACTIONS_ID_TOKEN_REQUEST_URL &&

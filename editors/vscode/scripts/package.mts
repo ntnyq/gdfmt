@@ -12,16 +12,16 @@ import {
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createVSIX } from '@vscode/vsce'
-import { run, targets } from '../npm/build.ts'
+import { run, targets } from '../../../scripts/npm/build.ts'
 import {
   checkRelease,
   gitRevision,
   isCleanReleaseSource,
   readJson,
   repositoryRoot,
-} from '../release/project.ts'
-import { buildExtension, extensionRoot } from './build.ts'
-import { stageExtension } from './stage.ts'
+} from '../../../scripts/release/project.ts'
+import { stageExtension } from './stage.mts'
+import { extensionRoot, runTsdown } from './tsdown.mts'
 
 const vsixTargets: Record<string, string> = {
   'darwin-arm64': 'darwin-arm64',
@@ -37,11 +37,12 @@ export async function packageExtension(triple?: string): Promise<string> {
     /^host: (.+)$/m,
   )?.[1]
   const target = targets.find(target => target.triple === (triple ?? host))
+
   assert.ok(
     target,
     `unsupported extension target: ${triple ?? `${process.platform}-${process.arch}`}`,
   )
-  await buildExtension()
+  runTsdown('--filter', 'desktop')
   run('cargo', [
     'build',
     '--release',
@@ -52,22 +53,27 @@ export async function packageExtension(triple?: string): Promise<string> {
     'gdfmt_cli',
   ])
   const server = join(extensionRoot, 'server')
+
   await rm(server, { recursive: true, force: true })
   await mkdir(server, { recursive: true })
   const binary = target.os === 'win32' ? 'gdfmt.exe' : 'gdfmt'
+
   await copyFile(
     resolve(repositoryRoot, 'target', target.triple, 'release', binary),
     join(server, binary),
   )
   if (target.os !== 'win32') await chmod(join(server, binary), 0o755)
+
   const manifest = readJson(join(extensionRoot, 'package.json'))
   const destination = resolve(repositoryRoot, 'target/editors', target.id)
+
   await mkdir(destination, { recursive: true })
   const vsix = join(
     destination,
     `gdfmt-${manifest.gdfmtVersion}-${target.id}.vsix`,
   )
   const staging = resolve(repositoryRoot, 'target/editors/staging', target.id)
+
   await stageExtension(staging, 'native')
   await createVSIX({
     cwd: staging,
@@ -77,6 +83,7 @@ export async function packageExtension(triple?: string): Promise<string> {
     preRelease: coreVersion.includes('-'),
   })
   const isNativeSmokePassed = target.triple === host
+
   if (isNativeSmokePassed)
     assert.equal(
       execFileSync(join(server, binary), ['--version'], {
@@ -84,7 +91,9 @@ export async function packageExtension(triple?: string): Promise<string> {
       }).trim(),
       `gdfmt ${manifest.gdfmtVersion}`,
     )
+
   const bytes = await readFile(vsix)
+
   await writeFile(
     join(destination, 'acceptance.json'),
     `${JSON.stringify(
@@ -105,6 +114,7 @@ export async function packageExtension(triple?: string): Promise<string> {
       2,
     )}\n`,
   )
+
   return vsix
 }
 

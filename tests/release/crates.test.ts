@@ -1,4 +1,3 @@
-import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import {
   mkdirSync,
@@ -9,7 +8,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test } from 'node:test'
+import { assert, expect, test } from 'vitest'
 import {
   crateChecksum,
   prepareCrates,
@@ -25,15 +24,19 @@ import type { CrateOperations } from '../../scripts/release/publish-crates.ts'
 
 test('crates publishing checks all immutable versions, resumes in dependency order and defaults to a plan', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'gdfmt-crates-'))
+
   try {
     const version = checkRelease()
     const writes: string[] = []
     const existing = new Map<string, Record<string, unknown>>()
     const source = join(directory, 'source')
     const staging = join(directory, 'staging')
+
     mkdirSync(source)
+
     for (const name of publicCrates) {
       const archiveRoot = `${name}-${version}`
+
       mkdirSync(join(staging, archiveRoot), { recursive: true })
       writeFileSync(
         join(staging, archiveRoot, '.cargo_vcs_info.json'),
@@ -50,6 +53,7 @@ test('crates publishing checks all immutable versions, resumes in dependency ord
         archiveRoot,
       ])
     }
+
     await prepareCrates(source, directory)
     const hashes = new Map(
       publicCrates.map(name => [
@@ -61,7 +65,9 @@ test('crates publishing checks all immutable versions, resumes in dependency ord
       version: async name => existing.get(name),
       package: name => {
         const hash = hashes.get(name)
-        assert.ok(hash)
+
+        assert.isOk(hash)
+
         return hash
       },
       publish: name => {
@@ -72,54 +78,54 @@ test('crates publishing checks all immutable versions, resumes in dependency ord
       },
       wait: async () => {},
     }
+
     await publishCrates(directory, false, operations)
-    assert.equal(writes.length, 0)
+    expect(writes.length).toBe(0)
     existing.set('gdfmt_cli', {
       version: { checksum: 'conflict', yanked: false },
     })
-    await assert.rejects(
-      () => publishCrates(directory, true, operations),
+    await expect(publishCrates(directory, true, operations)).rejects.toThrow(
       /registry checksum differs/,
     )
-    assert.equal(writes.length, 0)
+    expect(writes.length).toBe(0)
     existing.clear()
     existing.set(publicCrates[0], {
       version: { checksum: hashes.get(publicCrates[0]), yanked: true },
     })
-    await assert.rejects(
-      () => publishCrates(directory, true, operations),
+    await expect(publishCrates(directory, true, operations)).rejects.toThrow(
       /is yanked/,
     )
-    assert.equal(writes.length, 0)
+    expect(writes.length).toBe(0)
     existing.clear()
     existing.set(publicCrates[0], {
       version: { checksum: hashes.get(publicCrates[0]), yanked: false },
     })
     await publishCrates(directory, true, operations)
-    assert.deepEqual(writes, publicCrates.slice(1))
+    expect(writes).toStrictEqual(publicCrates.slice(1))
     writes.length = 0
     await publishCrates(directory, true, operations)
-    assert.equal(writes.length, 0)
+    expect(writes.length).toBe(0)
     existing.clear()
-    await assert.rejects(
-      () =>
-        publishCrates(directory, true, {
-          ...operations,
-          package: () => 'changed bytes',
-        }),
-      /repackaged bytes differ/,
-    )
-    assert.equal(writes.length, 0)
+    await expect(
+      publishCrates(directory, true, {
+        ...operations,
+        package: () => 'changed bytes',
+      }),
+    ).rejects.toThrow(/repackaged bytes differ/)
+    expect(writes.length).toBe(0)
     const manifestPath = join(directory, 'crates.json')
     const manifest = readFileSync(manifestPath, 'utf8')
+
     writeFileSync(manifestPath, manifest.replace(gitRevision(), '0'.repeat(40)))
-    assert.throws(() => validateFrozenCrates(directory), /another commit/)
+    expect(() => validateFrozenCrates(directory)).toThrow(/another commit/)
     writeFileSync(manifestPath, manifest)
     writeFileSync(
       join(directory, `${publicCrates[0]}-${version}.crate`),
       'changed archive',
     )
-    assert.throws(() => validateFrozenCrates(directory), /frozen crate changed/)
+    expect(() => validateFrozenCrates(directory)).toThrow(
+      /frozen crate changed/,
+    )
   } finally {
     rmSync(directory, { recursive: true, force: true })
   }

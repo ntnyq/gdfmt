@@ -30,6 +30,7 @@ export function validateRecoveryProvenance(
   const origin = readObject(artifact.workflow_run)
   const run = readObject(runValue)
   const owner = readObject(run.repository)
+
   assert.equal(owner.full_name, repository)
   assert.ok(
     typeof owner.id === 'number' &&
@@ -60,14 +61,18 @@ export function validateRecoveryProvenance(
   assert.ok(Array.isArray(jobsValue))
   const jobs = jobsValue.flatMap(page => {
     const entries = readObject(page).jobs
+
     assert.ok(Array.isArray(entries))
+
     return entries.map(readObject)
   })
+
   for (const name of ['freeze', 'publish-crates'])
     assert.ok(
       jobs.some(job => job.name === name && job.conclusion === 'success'),
       `missing successful ${name}`,
     )
+
   return { runId: origin.id, tag: run.head_branch, revision: run.head_sha }
 }
 
@@ -78,6 +83,7 @@ async function prepareRecovery(artifactId: string): Promise<void> {
   const repository = process.env.GH_REPO ?? ''
   const branch = process.env.DEFAULT_BRANCH ?? ''
   const output = process.env.GITHUB_OUTPUT
+
   assert.match(repository, /^[\w.-]+\/[\w.-]+$/)
   assert.ok(branch && output, 'missing default branch or GitHub step output')
   assertCleanReleaseSource()
@@ -95,6 +101,7 @@ async function prepareRecovery(artifactId: string): Promise<void> {
         ...args,
       ]),
     )
+
   await command('git', ['check-ref-format', `refs/heads/${branch}`])
   await command('git', [
     'merge-base',
@@ -103,8 +110,10 @@ async function prepareRecovery(artifactId: string): Promise<void> {
     `origin/${branch}`,
   ])
   const artifact = readObject(await api(`artifacts/${artifactId}`))
+
   assert.equal(String(artifact.id), artifactId)
   const origin = readObject(artifact.workflow_run)
+
   assert.ok(
     typeof origin.id === 'number' &&
       Number.isSafeInteger(origin.id) &&
@@ -120,6 +129,7 @@ async function prepareRecovery(artifactId: string): Promise<void> {
     ),
     repository,
   )
+
   assert.equal(
     (await command('git', ['rev-parse', `${source.tag}^{commit}`])).trim(),
     source.revision,
@@ -144,6 +154,7 @@ if (
   resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   const { values } = parseArgs({ options: { artifact: { type: 'string' } } })
+
   assert.ok(values.artifact, 'usage: recovery.ts --artifact ARTIFACT_ID')
   await prepareRecovery(values.artifact)
 }

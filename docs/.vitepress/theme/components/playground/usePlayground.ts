@@ -40,11 +40,13 @@ export function usePlayground() {
   function format(): void {
     clearTimeout(debounce)
     if (!worker || !isReady) return
+
     const request: FormatRequest = {
       id: ++revision,
       source: source.value,
       options: JSON.parse(JSON.stringify(options.value)),
     }
+
     state.value = 'formatting'
     error.value = null
     clearTimeout(deadline)
@@ -61,6 +63,7 @@ export function usePlayground() {
     error.value = null
     result.value = null
     duration.value = null
+
     try {
       worker = new Worker(new URL('./formatter.worker.ts', import.meta.url), {
         type: 'module',
@@ -71,14 +74,18 @@ export function usePlayground() {
           clearTimeout(deadline)
           isReady = true
           format()
+
           return
         }
         if (data.id !== null && data.id !== revision) return
         clearTimeout(deadline)
+
         if (data.type === 'error') {
           fail(data.id === null ? 'loadFailed' : 'formatFailed', data.message)
+
           return
         }
+
         result.value = data.result
         duration.value = data.duration
         isStale.value = false

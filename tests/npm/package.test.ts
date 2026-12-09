@@ -1,11 +1,10 @@
-import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { cp, mkdtemp, readFile, rm, writeFile, mkdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { test } from 'vitest'
+import { assert, expect, test } from 'vitest'
 import packageManifest from '../../packages/gdfmt/package.json' with { type: 'json' }
 import type * as Gdfmt from '../../packages/gdfmt/src/index.cjs'
 import targets from '../../packages/gdfmt/src/targets.json' with { type: 'json' }
@@ -13,10 +12,12 @@ import manifest from '../compatibility/manifest.json' with { type: 'json' }
 
 function requiredEnv(name: string): string {
   const value = process.env[name]
-  assert.ok(
+
+  assert.isOk(
     value,
     `${name} is required; run pnpm test:npm to test installed tarballs`,
   )
+
   return value
 }
 
@@ -68,7 +69,8 @@ function execute(
     },
   )
   if (result.error) throw result.error
-  assert.equal(result.signal, null)
+  expect(result.signal).toBe(null)
+
   return { status: result.status, stdout: result.stdout, stderr: result.stderr }
 }
 
@@ -76,6 +78,7 @@ async function temporary(
   run: (directory: string) => Promise<void>,
 ): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'gdfmt-npm-'))
+
   try {
     await run(directory)
   } finally {
@@ -84,20 +87,22 @@ async function temporary(
 }
 
 test('installed ESM/CJS export branches share the same public functions and schema', async () => {
-  assert.deepEqual(Object.keys(cjs).sort(), [
+  expect(Object.keys(cjs).sort()).toStrictEqual([
     'format',
     'formatSync',
     'resolveConfig',
     'resolveConfigSync',
   ])
-  assert.deepEqual(Object.keys(esm).sort(), Object.keys(cjs).sort())
+  expect(Object.keys(esm).sort()).toStrictEqual(Object.keys(cjs).sort())
+
   for (const key of [
     'format',
     'formatSync',
     'resolveConfig',
     'resolveConfigSync',
   ] as const)
-    assert.equal(cjs[key], esm[key])
+    expect(cjs[key]).toBe(esm[key])
+
   // This test file lives outside the consumer; the child resolves its public map.
   const child = spawnSync(
     process.execPath,
@@ -108,22 +113,22 @@ test('installed ESM/CJS export branches share the same public functions and sche
     ],
     { cwd: consumer, encoding: 'utf8' },
   )
-  assert.equal(child.status, 0, child.stderr)
-  assert.deepEqual(
-    consumerRequire(`${packageName}/schema.json`),
+
+  expect(child.status, child.stderr).toBe(0)
+  expect(consumerRequire(`${packageName}/schema.json`)).toStrictEqual(
     JSON.parse(
       await readFile(join(root, 'schemas/gdfmtrc.schema.json'), 'utf8'),
     ),
   )
-  assert.equal(
-    execute(true, ['--version'], root).stdout.trim(),
+  expect(execute(true, ['--version'], root).stdout.trim()).toBe(
     `gdfmt ${packageMetadata.version}`,
   )
 })
 
 test('sync/async results match Rust on every script fixture and all five language profiles', async () => {
   const fixtures = manifest.fixtures.filter(item => item.stage === 'script')
-  assert.ok(
+
+  assert.isOk(
     fixtures.length > 0,
     'compatibility manifest must contain script fixtures',
   )
@@ -131,6 +136,7 @@ test('sync/async results match Rust on every script fixture and all five languag
     await writeFile(join(directory, '.gdfmtrc.json'), '{"root":true}\n')
     const paths: string[] = []
     const sources = new Map<string, string>()
+
     for (const fixture of fixtures) {
       const name = fixture.file.replace('fixtures/', '')
       const source = await readFile(
@@ -138,6 +144,7 @@ test('sync/async results match Rust on every script fixture and all five languag
         'utf8',
       )
       const path = join(directory, name)
+
       paths.push(path)
       sources.set(path, source)
     }
@@ -145,14 +152,18 @@ test('sync/async results match Rust on every script fixture and all five languag
       // The runtime manifest is checked by Rust; this boundary narrows its profile.
       const language = parseLanguageVersion(godotVersion)
       const options = { language: { godotVersion: language } }
+
       await writeFile(
         join(directory, '.gdfmtrc.json'),
         JSON.stringify({ root: true, ...options }),
       )
+
       for (const [path, source] of sources) await writeFile(path, source)
+
       const args = ['--reporter=json', '--check', ...paths]
       const rust = execute(false, args, directory)
-      assert.deepEqual(execute(true, args, directory), rust)
+
+      expect(execute(true, args, directory)).toStrictEqual(rust)
       const report: {
         files: {
           path: string
@@ -161,36 +172,38 @@ test('sync/async results match Rust on every script fixture and all five languag
           diagnostics: Gdfmt.Diagnostic[]
         }[]
       } = JSON.parse(rust.stdout)
-      assert.equal(report.files.length, fixtures.length)
+
+      expect(report.files.length).toBe(fixtures.length)
       const results = new Map<
         string,
         { result: Gdfmt.FormatResult; source: string }
       >()
+
       for (const file of report.files) {
         const request = { ...options, sourceId: file.sourceId }
         const source = await readFile(file.path, 'utf8')
         const sync = cjs.formatSync(source, request)
-        assert.deepEqual(
+
+        expect(
           await esm.format(source, request),
-          sync,
           `${godotVersion} ${file.path}`,
-        )
-        assert.equal(sync.spanEncoding, 'utf8Bytes')
-        assert.equal(sync.changed, file.changed)
-        assert.deepEqual(sync.diagnostics, file.diagnostics)
+        ).toStrictEqual(sync)
+        expect(sync.spanEncoding).toBe('utf8Bytes')
+        expect(sync.changed).toBe(file.changed)
+        expect(sync.diagnostics).toStrictEqual(file.diagnostics)
         results.set(file.path, { result: sync, source })
       }
+
       // The standalone Rust facade supplies independent final output evidence.
       const written = execute(false, ['--reporter=json', ...paths], directory)
-      assert.ok(written.status === 0 || written.status === 1, written.stdout)
+
+      assert.isOk(written.status === 0 || written.status === 1, written.stdout)
+
       for (const [path, { result, source }] of results) {
-        assert.equal(
-          await readFile(path, 'utf8'),
-          result.output ?? source,
-          path,
-        )
+        expect(await readFile(path, 'utf8'), path).toBe(result.output ?? source)
+
         if (result.output !== null)
-          assert.equal(cjs.formatSync(result.output, options).changed, false)
+          expect(cjs.formatSync(result.output, options).changed).toBe(false)
       }
     }
   })
@@ -246,30 +259,40 @@ test('Unicode/BOM/CRLF, protected regions and layout options agree with stdin CL
       maxBlankLines: 5,
     },
   ]
+
   await temporary(async directory => {
     for (const format of layouts) {
       await writeFile(
         join(directory, '.gdfmtrc.json'),
         JSON.stringify({ root: true, format }),
       )
+
       for (const source of sources) {
         const sync = cjs.formatSync(source, { format })
-        assert.deepEqual(await esm.format(source, { format }), sync)
+
+        expect(await esm.format(source, { format })).toStrictEqual(sync)
+
         if (!source.includes('= )')) {
-          assert.notEqual(sync.output, null, JSON.stringify(sync.diagnostics))
+          expect(sync.output, JSON.stringify(sync.diagnostics)).not.toBe(null)
+
           if (sync.output !== null)
-            assert.equal(cjs.formatSync(sync.output, { format }).changed, false)
+            expect(cjs.formatSync(sync.output, { format }).changed).toBe(false)
         }
+
         const args = ['--reporter=json', '--stdin-filepath', 'virtual.gd']
         const rust = execute(false, args, directory, source)
-        assert.deepEqual(execute(true, args, directory, source), rust)
+
+        expect(execute(true, args, directory, source)).toStrictEqual(rust)
         const file = JSON.parse(rust.stdout).files[0]
-        assert.deepEqual(file.diagnostics, sync.diagnostics)
-        assert.equal(file.output ?? null, sync.output)
+
+        expect(file.diagnostics).toStrictEqual(sync.diagnostics)
+        expect(file.output ?? null).toBe(sync.output)
+
         if (source.includes('var y = )')) {
           const offset = Buffer.from(source).indexOf(Buffer.from(')'))
-          assert.ok(sync.diagnostics.some(item => item.span.start === offset))
-          assert.notEqual(offset, source.indexOf(')'))
+
+          assert.isOk(sync.diagnostics.some(item => item.span.start === offset))
+          expect(offset).not.toBe(source.indexOf(')'))
         }
       }
     }
@@ -315,23 +338,28 @@ test('strict invalid options throw synchronously and reject asynchronously witho
     Object.defineProperty({}, 'format', { value: { lineWidth: 40 } }),
     { format: Object.defineProperty({}, 'lineWidth', { value: undefined }) },
   ]
+
   for (const options of cases) {
-    assert.throws(() =>
+    expect(() =>
       Reflect.apply(cjs.formatSync, undefined, ['var x=1\n', options]),
-    )
-    await assert.rejects(
+    ).toThrow()
+    await expect(
       Reflect.apply(esm.format, undefined, ['var x=1\n', options]),
-    )
+    ).rejects.toThrow()
   }
   for (const source of [null, 42, '\ud800']) {
-    assert.throws(() => Reflect.apply(cjs.formatSync, undefined, [source]))
-    await assert.rejects(Reflect.apply(esm.format, undefined, [source]))
+    expect(() => Reflect.apply(cjs.formatSync, undefined, [source])).toThrow()
+    await expect(
+      Reflect.apply(esm.format, undefined, [source]),
+    ).rejects.toThrow()
   }
+
   const source = '# 中文 😀\nvar x = )\n'
   const invalid = await esm.format(source, { sourceId: 4294967295 })
-  assert.equal(invalid.output, null)
-  assert.equal(invalid.changed, false)
-  assert.ok(invalid.diagnostics.every(item => item.sourceId === 4294967295))
+
+  expect(invalid.output).toBe(null)
+  expect(invalid.changed).toBe(false)
+  assert.isOk(invalid.diagnostics.every(item => item.sourceId === 4294967295))
 })
 
 test('explicit sync/async config resolution agrees with explain-config and keeps text calls pure', async () => {
@@ -371,19 +399,24 @@ test('explicit sync/async config resolution agrees with explain-config and keeps
     )
     const path = 'nested/virtual.gd'
     const sync = cjs.resolveConfigSync(path, { cwd: directory })
-    assert.deepEqual(await esm.resolveConfig(path, { cwd: directory }), sync)
+
+    expect(await esm.resolveConfig(path, { cwd: directory })).toStrictEqual(
+      sync,
+    )
     const args = ['explain-config', path, '--reporter=json']
     const rust = execute(false, args, directory)
-    assert.deepEqual(execute(true, args, directory), rust)
-    assert.deepEqual(JSON.parse(rust.stdout).configuration, sync)
-    assert.equal(sync.config.format.lineWidth, 40)
-    assert.equal(sync.config.format.indentWidth, 2)
-    assert.equal(sync.config.format.finalNewline, false)
-    assert.equal(sync.config.format.arrayLayout, 'auto')
-    assert.equal(sync.config.format.enumLayout, 'preserve')
-    assert.equal(sync.config.format.dictionaryLayout, 'multiline')
-    assert.equal(sync.config.format.blankLinesAroundDefinitions, 0)
-    assert.ok(sync.sources['format.enumLayout']?.endsWith('base.json'))
+
+    expect(execute(true, args, directory)).toStrictEqual(rust)
+    expect(JSON.parse(rust.stdout).configuration).toStrictEqual(sync)
+    expect(sync.config.format.lineWidth).toBe(40)
+    expect(sync.config.format.indentWidth).toBe(2)
+    expect(sync.config.format.finalNewline).toBe(false)
+    expect(sync.config.format.arrayLayout).toBe('auto')
+    expect(sync.config.format.enumLayout).toBe('preserve')
+    expect(sync.config.format.dictionaryLayout).toBe('multiline')
+    expect(sync.config.format.blankLinesAroundDefinitions).toBe(0)
+    assert.isOk(sync.sources['format.enumLayout']?.endsWith('base.json'))
+
     for (const field of [
       'arrayLayout',
       'dictionaryLayout',
@@ -393,47 +426,49 @@ test('explicit sync/async config resolution agrees with explain-config and keeps
       'lambdaBodyStyle',
       'inlineCommentSpacing',
     ])
-      assert.ok(
+      assert.isOk(
         sync.sources[`format.${field}`]?.endsWith('.gdfmtrc.json#overrides[0]'),
       )
-    assert.equal(
+
+    expect(
       cjs.resolveConfigSync('ignored.gd', { cwd: directory }).ignored,
-      true,
-    )
+    ).toBe(true)
     const explicit = { cwd: directory, config: 'base.json' }
-    assert.deepEqual(
-      await esm.resolveConfig(path, explicit),
+
+    expect(await esm.resolveConfig(path, explicit)).toStrictEqual(
       cjs.resolveConfigSync(path, explicit),
     )
-    assert.equal(
-      cjs.resolveConfigSync(path, explicit).config.format.lineWidth,
+    expect(cjs.resolveConfigSync(path, explicit).config.format.lineWidth).toBe(
       80,
     )
     const source = 'func f():\n    var x=1\n'
-    assert.ok(cjs.formatSync(source).output?.includes('\tvar x = 1\n'))
+
+    assert.isOk(cjs.formatSync(source).output?.includes('\tvar x = 1\n'))
+
     for (const options of [
       { cwd: 'relative' },
       { cwd: null },
       { config: null },
       { nope: true },
     ]) {
-      assert.throws(() =>
+      expect(() =>
         Reflect.apply(cjs.resolveConfigSync, undefined, [path, options]),
-      )
-      await assert.rejects(
+      ).toThrow()
+      await expect(
         Reflect.apply(esm.resolveConfig, undefined, [path, options]),
-      )
+      ).rejects.toThrow()
     }
+
     await writeFile(
       join(directory, 'broken.json'),
       '{"format":{"lineWidth":0}}',
     )
-    assert.throws(() =>
+    expect(() =>
       cjs.resolveConfigSync(path, { cwd: directory, config: 'broken.json' }),
-    )
-    await assert.rejects(
+    ).toThrow()
+    await expect(
       esm.resolveConfig(path, { cwd: directory, config: 'broken.json' }),
-    )
+    ).rejects.toThrow()
   })
 })
 
@@ -444,6 +479,7 @@ test('npm CLI has byte-identical stdout/stderr, exit codes, writes and host fail
       '{"root":true,"ignore":["ignored.gd"]}',
     )
     const source = 'var x=1\n'
+
     await writeFile(join(directory, 'file.gd'), source)
     await writeFile(join(directory, 'invalid.gd'), 'var x = )\n')
     await writeFile(join(directory, 'ignored.gd'), source)
@@ -472,6 +508,7 @@ test('npm CLI has byte-identical stdout/stderr, exit codes, writes and host fail
       ['--reporter=json', '--stdin-filepath', 'virtual.txt'],
       ['unknown-command', '--reporter=json'],
     ]
+
     for (const args of cases) {
       // Default invocation writes the directory; restore all sources for each runner.
       const originals = {
@@ -479,19 +516,23 @@ test('npm CLI has byte-identical stdout/stderr, exit codes, writes and host fail
         'invalid.gd': 'var x = )\n',
         'ignored.gd': source,
       }
+
       for (const [path, text] of Object.entries(originals))
         await writeFile(join(directory, path), text)
+
       const rust = execute(false, args, directory, source)
       const after = await readFile(join(directory, 'file.gd'), 'utf8')
+
       for (const [path, text] of Object.entries(originals))
         await writeFile(join(directory, path), text)
-      assert.deepEqual(
+
+      expect(
         execute(true, args, directory, source),
-        rust,
         args.join(' '),
-      )
-      assert.equal(await readFile(join(directory, 'file.gd'), 'utf8'), after)
+      ).toStrictEqual(rust)
+      expect(await readFile(join(directory, 'file.gd'), 'utf8')).toBe(after)
     }
+
     const protocol = [
       {
         jsonrpc: '2.0',
@@ -504,21 +545,22 @@ test('npm CLI has byte-identical stdout/stderr, exit codes, writes and host fail
     ]
       .map(message => {
         const body = JSON.stringify(message)
+
         return `Content-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`
       })
       .join('')
     const protocolResult = execute(false, ['--lsp'], directory, protocol)
-    assert.equal(protocolResult.status, 0)
-    assert.match(protocolResult.stdout, /documentFormattingProvider/)
-    assert.deepEqual(
-      execute(true, ['--lsp'], directory, protocol),
+
+    expect(protocolResult.status).toBe(0)
+    expect(protocolResult.stdout).toMatch(/documentFormattingProvider/)
+    expect(execute(true, ['--lsp'], directory, protocol)).toStrictEqual(
       protocolResult,
     )
     const bytes = Buffer.from([0xff])
-    assert.deepEqual(
+
+    expect(
       execute(true, ['--reporter=json', '-'], directory, bytes),
-      execute(false, ['--reporter=json', '-'], directory, bytes),
-    )
+    ).toStrictEqual(execute(false, ['--reporter=json', '-'], directory, bytes))
     // Actual installed bin mapping and executable bit/shebang are also exercised.
     const bin = join(
       consumer,
@@ -529,46 +571,56 @@ test('npm CLI has byte-identical stdout/stderr, exit codes, writes and host fail
       encoding: 'utf8',
       shell: process.platform === 'win32',
     })
-    assert.equal(invoked.status, 0, invoked.stderr)
-    assert.equal(
-      invoked.stdout,
-      execute(false, ['--version'], directory).stdout,
-    )
+
+    expect(invoked.status, invoked.stderr).toBe(0)
+    expect(invoked.stdout).toBe(execute(false, ['--version'], directory).stdout)
   })
 })
 
 test('async formatting queues CPU work on libuv and remains independent across concurrent calls', async () => {
   const code = `
-    const assert = require('node:assert/strict');
     const {pbkdf2} = require('node:crypto');
+    const {setImmediate} = require('node:timers/promises');
     const {format} = require(${JSON.stringify(installed)});
     let released = false;
     const blocker = new Promise((resolve, reject) => pbkdf2('x','y',1000000,32,'sha256',error => {
       if(error) reject(error); else { released=true; resolve(); }
     }));
     let settled = false;
-    const pending = format('var x=1\\n').then(result => { assert.ok(released); settled=true; return result; });
-    setImmediate(async () => {
-      assert.equal(settled,false);
-      await blocker;
-      assert.equal((await pending).output, 'var x = 1\\n');
+    const pending = format('var x=1\\n').then(({output}) => {
+      settled = true;
+      return {released, output};
+    });
+    const nextTurn = setImmediate().then(() => settled);
+    Promise.all([nextTurn, pending, blocker]).then(([settledAtImmediate, result]) => {
+      console.log(JSON.stringify({settledAtImmediate, ...result}));
+    }).catch(error => {
+      console.error(error);
+      process.exitCode = 1;
     });
   `
   const child = spawnSync(process.execPath, ['-e', code], {
     env: { ...process.env, UV_THREADPOOL_SIZE: '1' },
     encoding: 'utf8',
   })
-  assert.equal(child.status, 0, child.stderr)
+
+  expect(child.status, child.stderr).toBe(0)
+  expect(JSON.parse(child.stdout)).toStrictEqual({
+    settledAtImmediate: false,
+    released: true,
+    output: 'var x = 1\n',
+  })
   const sources = Array.from({ length: 24 }, (_, index) => `var x=${index}\n`)
-  assert.deepEqual(
+
+  expect(
     await Promise.all(sources.map(source => esm.format(source))),
-    sources.map(source => cjs.formatSync(source)),
-  )
+  ).toStrictEqual(sources.map(source => cjs.formatSync(source)))
 })
 
 test('loader rejects missing, mismatched and corrupt platform packages without falling back', async () => {
   await temporary(async directory => {
     const copy = join(directory, 'node_modules', packageName)
+
     await cp(installed, copy, { recursive: true })
     const header: unknown = process.report.getReport()
     const reportText = JSON.stringify(header)
@@ -580,7 +632,8 @@ test('loader rejects missing, mismatched and corrupt platform packages without f
           item.libc ===
             (reportText.includes('"glibcVersionRuntime"') ? 'glibc' : 'musl')),
     )
-    assert.ok(target)
+
+    assert.isOk(target)
     const originalNative = consumerRequire.resolve(
       `@gdfmt/${target.id}/package.json`,
     )
@@ -590,13 +643,14 @@ test('loader rejects missing, mismatched and corrupt platform packages without f
       spawnSync(process.execPath, ['-e', `require(${JSON.stringify(copy)})`], {
         encoding: 'utf8',
       })
-    assert.notEqual(invoke().status, 0)
+
+    expect(invoke().status).not.toBe(0)
     await mkdir(nativeDirectory, { recursive: true })
     await writeFile(
       join(nativeDirectory, 'package.json'),
       JSON.stringify({ ...nativeMetadata, version: '0.0.0' }),
     )
-    assert.match(invoke().stderr, /expected .*found/)
+    expect(invoke().stderr).toMatch(/expected .*found/)
     await writeFile(
       join(nativeDirectory, 'package.json'),
       JSON.stringify(nativeMetadata),
@@ -605,7 +659,7 @@ test('loader rejects missing, mismatched and corrupt platform packages without f
       join(nativeDirectory, 'gdfmt.node'),
       'invalid native binary',
     )
-    assert.notEqual(invoke().status, 0)
+    expect(invoke().status).not.toBe(0)
     const unsupported = spawnSync(
       process.execPath,
       [
@@ -614,6 +668,7 @@ test('loader rejects missing, mismatched and corrupt platform packages without f
       ],
       { encoding: 'utf8' },
     )
-    assert.match(unsupported.stderr, /unsupported native target/)
+
+    expect(unsupported.stderr).toMatch(/unsupported native target/)
   })
 })

@@ -43,7 +43,7 @@ gdfmt init              # 创建 .gdfmtrc.json
 不传参数时默认格式化当前目录。检查发现语法错误或格式差异时退出码为 `1`，配置、参数或 I/O 错误为 `2`。
 
 安装正式版本可运行 `cargo install gdfmt_cli --version '=0.1.0' --locked`，
-或在 Node 22.x 的 22.13+、Node 24.x 下运行 `pnpm add @gdfmt/gdfmt@latest`。
+或在 Node 22.x 的 22.13+、Node 24.x 或 Node 26.x 下运行 `pnpm add @gdfmt/gdfmt@latest`。
 Cargo 包名为 `gdfmt_cli`，两种方式提供的命令均为 `gdfmt`。
 库用法与支持的原生平台见 [Node.js API](docs/zh/reference/node.md)。
 
@@ -83,7 +83,7 @@ gdfmt 无需配置即可使用。需要共享项目设置时，创建 `.gdfmtrc.
 
 浏览器包 `@gdfmt/wasm` 提供 `createFormatter()`，用法见 [WASM API](docs/zh/reference/wasm.md)。可运行 `pnpm add @gdfmt/wasm@latest` 安装，或运行 `pnpm build:wasm`、`pnpm test:wasm` 从源码构建与验收。
 
-`gdfmt --lsp` 通过 stdio 提供格式化服务。运行 `pnpm package:vscode` 构建桌面 VSIX，或运行 `pnpm package:vscode:web` 构建复用 WASM 的 Web VSIX。桌面安装匹配的原生 VSIX 后，将 GDScript 的 `editor.defaultFormatter` 设为 `ntnyq.gdfmt`。纯浏览器使用现有 Gallery 预发布或受支持的开发路线，并非所有宿主都能安装本地 Web VSIX。详见[编辑器集成](docs/zh/guide/integrations.md)。
+`gdfmt --lsp` 通过 stdio 提供格式化服务。运行 `pnpm -C editors/vscode package` 构建桌面 VSIX，或运行 `pnpm -C editors/vscode package:web` 构建复用 WASM 的 Web VSIX。桌面安装匹配的原生 VSIX 后，将 GDScript 的 `editor.defaultFormatter` 设为 `ntnyq.gdfmt`。纯浏览器使用现有 Gallery 预发布或受支持的开发路线，并非所有宿主都能安装本地 Web VSIX。详见[编辑器集成](docs/zh/guide/integrations.md)。
 
 源码包及 VSIX 构建需要 Node、仓库声明的 pnpm 版本，并先运行
 `pnpm install --frozen-lockfile`；WASM/Web 构建还需要 wasm-pack 和 WASM Rust

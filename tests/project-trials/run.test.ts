@@ -1,11 +1,10 @@
-import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
-import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { assert, expect, test, vi } from 'vitest'
 import {
   checkGdtoolkitRejection,
   classify,
@@ -34,6 +33,7 @@ async function withCache(
 ): Promise<void> {
   const cache = await mkdtemp(resolve(tmpdir(), 'gdfmt-trial-test-'))
   const source = resolve(cache, 'sources/example/main.gd')
+
   try {
     await mkdir(resolve(cache, 'sources/example'), { recursive: true })
     await writeFile(source, 'var value = 1\n')
@@ -46,8 +46,7 @@ async function withCache(
 test('modified cached source fails before any formatter runs', async () => {
   await withCache(async (cache, source) => {
     await writeFile(source, 'var value = 2\n')
-    await assert.rejects(
-      prepare(project(), cache, false),
+    await expect(prepare(project(), cache, false)).rejects.toThrow(
       /cached source hash mismatch/,
     )
   })
@@ -56,14 +55,15 @@ test('modified cached source fails before any formatter runs', async () => {
 test('cache preserves BOM and CRLF bytes and rejects extra scripts', async () => {
   await withCache(async (cache, source) => {
     const text = '\ufeffvar value = 1\r\n'
+
     await writeFile(source, text)
     const pinned = project({
       files: [{ path: 'main.gd', sha256: digest(text) }],
     })
-    assert.equal((await prepare(pinned, cache, false))['main.gd'], text)
+
+    expect((await prepare(pinned, cache, false))['main.gd']).toBe(text)
     await writeFile(resolve(cache, 'sources/example/extra.gd'), 'pass\n')
-    await assert.rejects(
-      prepare(pinned, cache, false),
+    await expect(prepare(pinned, cache, false)).rejects.toThrow(
       /script inventory mismatch/,
     )
   })
@@ -72,31 +72,29 @@ test('cache preserves BOM and CRLF bytes and rejects extra scripts', async () =>
 test('offline cache misses never download implicitly', async () => {
   await withCache(async (cache, source) => {
     await rm(source)
-    await assert.rejects(prepare(project(), cache, false), /use --fetch/)
+    await expect(prepare(project(), cache, false)).rejects.toThrow(
+      /use --fetch/,
+    )
   })
 })
 
-test('downloads are hash checked before being cached', async context => {
+test('downloads are hash checked before being cached', async ({
+  onTestFinished,
+}) => {
+  const fetch = vi.spyOn(globalThis, 'fetch')
+
+  onTestFinished(() => {
+    fetch.mockRestore()
+  })
   await withCache(async (cache, source) => {
     await rm(source)
-    context.mock.method(
-      globalThis,
-      'fetch',
-      async () => new Response('var value = 2\n'),
-    )
-    await assert.rejects(
-      prepare(project(), cache, true),
+    fetch.mockResolvedValueOnce(new Response('var value = 2\n'))
+    await expect(prepare(project(), cache, true)).rejects.toThrow(
       /download hash mismatch/,
     )
-    assert.equal(existsSync(source), false)
-    context.mock.restoreAll()
-    context.mock.method(
-      globalThis,
-      'fetch',
-      async () => new Response('var value = 1\n'),
-    )
-    assert.equal(
-      (await prepare(project(), cache, true))['main.gd'],
+    expect(existsSync(source)).toBe(false)
+    fetch.mockResolvedValueOnce(new Response('var value = 1\n'))
+    expect((await prepare(project(), cache, true))['main.gd']).toBe(
       'var value = 1\n',
     )
   })
@@ -111,11 +109,12 @@ test('CLI help works without a Python environment or Godot binary', () => {
     ['--import', 'tsx', runner, '--help'],
     { encoding: 'utf8' },
   )
-  assert.ifError(help.error)
-  assert.equal(help.status, 0, help.stderr)
-  assert.match(help.stdout, /--godot/)
-  assert.match(help.stdout, /--python/)
-  assert.match(help.stdout, /--record-review/)
+
+  expect(help.error).toBeUndefined()
+  expect(help.status, help.stderr).toBe(0)
+  expect(help.stdout).toMatch(/--godot/)
+  expect(help.stdout).toMatch(/--python/)
+  expect(help.stdout).toMatch(/--record-review/)
 })
 
 test('manifest rejects traversal, duplicate paths and unpinned inputs', () => {
@@ -126,46 +125,44 @@ test('manifest rejects traversal, duplicate paths and unpinned inputs', () => {
     'C:\\main.gd',
     '..\\main.gd',
   ]) {
-    assert.throws(
-      () => project({ files: [{ path, sha256: digest('') }] }),
+    expect(() => project({ files: [{ path, sha256: digest('') }] })).toThrow(
       /invalid source path/,
     )
   }
+
   const file = { path: 'main.gd', sha256: digest('') }
-  assert.throws(() => project({ files: [file, file] }), /duplicate source path/)
-  assert.throws(() => project({ commit: 'main' }), /pinned commit/)
-  assert.throws(
-    () => project({ files: [{ ...file, sha256: 'unchecked' }] }),
+
+  expect(() => project({ files: [file, file] })).toThrow(
+    /duplicate source path/,
+  )
+  expect(() => project({ commit: 'main' })).toThrow(/pinned commit/)
+  expect(() => project({ files: [{ ...file, sha256: 'unchecked' }] })).toThrow(
     /SHA-256/,
   )
 })
 
 test('stale source and comparator rejection paths fail inventory checks', () => {
-  assert.throws(
-    () =>
-      project({
-        sourceRejections: {
-          'missing.gd': { diagnostics: ['LEX005'], engineError: 'expected' },
+  expect(() =>
+    project({
+      sourceRejections: {
+        'missing.gd': { diagnostics: ['LEX005'], engineError: 'expected' },
+      },
+    }),
+  ).toThrow(/unknown sourceRejections script/)
+  expect(() =>
+    project({
+      gdtoolkitRejections: {
+        'missing.gd': {
+          exception: 'UnexpectedToken',
+          message: 'expected',
+          line: 1,
+          column: 1,
+          context: '^',
+          expected: [],
         },
-      }),
-    /unknown sourceRejections script/,
-  )
-  assert.throws(
-    () =>
-      project({
-        gdtoolkitRejections: {
-          'missing.gd': {
-            exception: 'UnexpectedToken',
-            message: 'expected',
-            line: 1,
-            column: 1,
-            context: '^',
-            expected: [],
-          },
-        },
-      }),
-    /unknown gdtoolkitRejections script/,
-  )
+      },
+    }),
+  ).toThrow(/unknown gdtoolkitRejections script/)
 })
 
 const facts: TokenFacts = {
@@ -175,55 +172,45 @@ const facts: TokenFacts = {
 }
 
 test('review rejects changed code, removed comments and reordered comments', () => {
-  assert.throws(
-    () =>
-      classify('left', 'right', facts, {
-        ...facts,
-        tokens: ['var', 'value', '=', '2'],
-      }),
-    /unexplained token/,
-  )
-  assert.throws(
-    () =>
-      classify('left', 'right', facts, { ...facts, comments: ['# second'] }),
-    /unexplained comment/,
-  )
-  assert.throws(
-    () => classify('left', 'right', facts, { ...facts, comments: [] }),
-    /unexplained comment/,
-  )
-  assert.throws(
-    () =>
-      classify(
-        'left',
-        'right',
-        { ...facts, comments: ['# first', '# second'] },
-        { ...facts, comments: ['# second', '# first'] },
-      ),
-    /unexplained comment/,
-  )
+  expect(() =>
+    classify('left', 'right', facts, {
+      ...facts,
+      tokens: ['var', 'value', '=', '2'],
+    }),
+  ).toThrow(/unexplained token/)
+  expect(() =>
+    classify('left', 'right', facts, { ...facts, comments: ['# second'] }),
+  ).toThrow(/unexplained comment/)
+  expect(() =>
+    classify('left', 'right', facts, { ...facts, comments: [] }),
+  ).toThrow(/unexplained comment/)
+  expect(() =>
+    classify(
+      'left',
+      'right',
+      { ...facts, comments: ['# first', '# second'] },
+      { ...facts, comments: ['# second', '# first'] },
+    ),
+  ).toThrow(/unexplained comment/)
 })
 
 test('review explains only trailing comment whitespace', () => {
-  assert.deepEqual(
+  expect(
     classify(
       'left',
       'right',
       { ...facts, comments: ['# first \t', '# last  '] },
       { ...facts, comments: ['# first', '# last'] },
     ),
-    ['comment-trailing-whitespace', 'layout'],
-  )
-  assert.throws(
-    () =>
-      classify(
-        'left',
-        'right',
-        { ...facts, comments: ['# first  word'] },
-        { ...facts, comments: ['# first word'] },
-      ),
-    /unexplained comment/,
-  )
+  ).toStrictEqual(['comment-trailing-whitespace', 'layout'])
+  expect(() =>
+    classify(
+      'left',
+      'right',
+      { ...facts, comments: ['# first  word'] },
+      { ...facts, comments: ['# first word'] },
+    ),
+  ).toThrow(/unexplained comment/)
 })
 
 test('quote, punctuation and layout policies remain classified', () => {
@@ -237,21 +224,25 @@ test('quote, punctuation and layout policies remain classified', () => {
     strings: ['"hello"'],
     comments: [],
   }
-  assert.deepEqual(classify('left', 'right', before, after), [
+
+  expect(classify('left', 'right', before, after)).toStrictEqual([
     'layout',
     'parentheses-commas-semicolons',
     'quotes',
   ])
-  assert.deepEqual(classify('same', 'same', before, before), ['identical'])
-  assert.deepEqual(
+  expect(classify('same', 'same', before, before)).toStrictEqual(['identical'])
+  expect(
     classify(
       'left',
       'right',
       { ...facts, tokens: ['class', 'Inner', ':', 'extends', 'Node'] },
       { ...facts, tokens: ['class', 'Inner', 'extends', 'Node', ':'] },
     ),
-    ['inner-class-extends', 'layout', 'parentheses-commas-semicolons'],
-  )
+  ).toStrictEqual([
+    'inner-class-extends',
+    'layout',
+    'parentheses-commas-semicolons',
+  ])
 })
 
 test('colon changes outside inner-class extends headers remain unexplained', () => {
@@ -260,30 +251,27 @@ test('colon changes outside inner-class extends headers remain unexplained', () 
     strings: [],
     comments: [],
   }
-  assert.throws(
-    () =>
-      classify('left', 'right', before, {
+
+  expect(() =>
+    classify('left', 'right', before, {
+      ...before,
+      tokens: 'var value int = 1'.split(' '),
+    }),
+  ).toThrow(/unexplained token/)
+  expect(() =>
+    classify(
+      'left',
+      'right',
+      {
         ...before,
-        tokens: 'var value int = 1'.split(' '),
-      }),
-    /unexplained token/,
-  )
-  assert.throws(
-    () =>
-      classify(
-        'left',
-        'right',
-        {
-          ...before,
-          tokens: 'class Inner : extends Node var value : int = 1'.split(' '),
-        },
-        {
-          ...before,
-          tokens: 'class Inner extends Node : var value int = 1'.split(' '),
-        },
-      ),
-    /unexplained token/,
-  )
+        tokens: 'class Inner : extends Node var value : int = 1'.split(' '),
+      },
+      {
+        ...before,
+        tokens: 'class Inner extends Node : var value int = 1'.split(' '),
+      },
+    ),
+  ).toThrow(/unexplained token/)
 })
 
 test('inner-class extends review retains body colons and handles qualified bases', () => {
@@ -295,19 +283,23 @@ test('inner-class extends review retains body colons and handles qualified bases
     'class First extends Outer . Base : var value : int = 1 class Second extends Node : func run ( ) : pass'.split(
       ' ',
     )
+
   for (const [before, after] of [
     [tokens, other],
     [other, tokens],
   ])
-    assert.deepEqual(
+    expect(
       classify(
         'left',
         'right',
         { tokens: before, strings: [], comments: [] },
         { tokens: after, strings: [], comments: [] },
       ),
-      ['inner-class-extends', 'layout', 'parentheses-commas-semicolons'],
-    )
+    ).toStrictEqual([
+      'inner-class-extends',
+      'layout',
+      'parentheses-commas-semicolons',
+    ])
 })
 
 test('gdtoolkit rejections must reproduce every pinned diagnostic field', () => {
@@ -319,32 +311,31 @@ test('gdtoolkit rejections must reproduce every pinned diagnostic field', () => 
     context: '^',
     expected: ['VAR'],
   }
+
   checkGdtoolkitRejection(expected, expected)
   checkGdtoolkitRejection(null)
-  assert.throws(
-    () => checkGdtoolkitRejection(expected),
+  expect(() => checkGdtoolkitRejection(expected)).toThrow(
     /unexpected gdtoolkit rejection/,
   )
-  assert.throws(
-    () => checkGdtoolkitRejection({ ...expected, column: 2 }, expected),
-    /unexpected gdtoolkit rejection/,
-  )
-  assert.throws(
-    () => checkGdtoolkitRejection(null, expected),
+  expect(() =>
+    checkGdtoolkitRejection({ ...expected, column: 2 }, expected),
+  ).toThrow(/unexpected gdtoolkit rejection/)
+  expect(() => checkGdtoolkitRejection(null, expected)).toThrow(
     /no longer reproduced/,
   )
 })
 
 const python = process.env.GDFMT_TRIAL_PYTHON
-test(
+
+test.skipIf(!python)(
   'locked gdtoolkit bridge reproduces BOM diagnostics and extracts comments',
-  { skip: !python },
   async () => {
-    assert.ok(python)
+    assert.isOk(python)
     const manifest: unknown = JSON.parse(
       await readFile(new URL('./manifest.json', import.meta.url), 'utf8'),
     )
-    assert.ok(
+
+    assert.isOk(
       manifest &&
         typeof manifest === 'object' &&
         'projects' in manifest &&
@@ -353,7 +344,8 @@ test(
     const pinned = manifest.projects
       .map(parseProject)
       .find(entry => entry.id === 'godot-statecharts')
-    assert.ok(pinned)
+
+    assert.isOk(pinned)
     const source = "var value = ['hello',]\n# first  \n"
     const comparisons = compareWithGdtoolkit(
       python,
@@ -366,20 +358,21 @@ test(
         { source, output: source },
       ],
     )
+
     checkGdtoolkitRejection(
       comparisons[0].rejection,
       pinned.gdtoolkitRejections['tests/test_not_guard.gd'],
     )
     const comparison = comparisons[1]
-    assert.ok(comparison.output && comparison.gdfmt && comparison.gdtoolkit)
-    assert.deepEqual(
+
+    assert.isOk(comparison.output && comparison.gdfmt && comparison.gdtoolkit)
+    expect(
       classify(
         source,
         comparison.output,
         comparison.gdfmt,
         comparison.gdtoolkit,
       ),
-      ['comment-trailing-whitespace', 'layout', 'quotes'],
-    )
+    ).toStrictEqual(['comment-trailing-whitespace', 'layout', 'quotes'])
   },
 )

@@ -21,7 +21,7 @@ pin an exact version or commit your lockfile for reproducible builds.
 
 To build from a repository checkout, install dependencies with
 `pnpm install --frozen-lockfile`, then run `pnpm build:wasm`.
-Building requires Node 22.13+ on 22.x or Node 24.x, the repository's pnpm version,
+Building requires Node 22.13+ on 22.x, Node 24.x, or Node 26.x, the repository's pnpm version,
 `wasm-pack` and the `wasm32-unknown-unknown` Rust target. See
 [build setup](https://github.com/ntnyq/gdfmt/blob/main/CONTRIBUTING.md#wasm-and-editors).
 
