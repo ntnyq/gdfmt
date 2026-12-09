@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import {
   copyFile,
   mkdir,
@@ -19,7 +18,8 @@ import type {
   FormatResult,
   TextOptions,
 } from '../../packages/gdfmt/src/index.cjs'
-import { run } from '../../scripts/npm/build.ts'
+import { sha512File } from '../../scripts/npm/artifacts.ts'
+import { run, runPnpm } from '../../scripts/npm/cli.ts'
 import {
   gitRevision,
   isCleanReleaseSource,
@@ -73,16 +73,7 @@ test(
 
     await rm(destination, { recursive: true, force: true })
     await mkdir(destination, { recursive: true })
-    const pnpm = process.env.npm_execpath
-
-    assert.isOk(pnpm, 'run via pnpm test:wasm')
-    const pnpmRun = (args: string[], cwd: string): void => {
-      if (/\.[cm]?js$/.test(pnpm))
-        run(process.execPath, [pnpm, ...args], { cwd })
-      else run(pnpm, args, { cwd })
-    }
-
-    pnpmRun(['pack', '--pack-destination', destination], wasmPackageRoot)
+    runPnpm(['pack', '--pack-destination', destination], wasmPackageRoot)
     const tarballName = `gdfmt-wasm-${manifest.version}.tgz`
     const tarball = join(destination, tarballName)
     const consumer = join(destination, 'consumer')
@@ -92,7 +83,7 @@ test(
       join(consumer, 'package.json'),
       '{"name":"wasm-consumer","private":true,"type":"module"}\n',
     )
-    pnpmRun(['add', '--ignore-scripts', '--offline', tarball], consumer)
+    runPnpm(['add', '--ignore-scripts', '--offline', tarball], consumer)
     const installed = join(consumer, 'node_modules/@gdfmt/wasm')
     const entry = join(installed, 'dist/index.mjs')
     const wasm = new Uint8Array(
@@ -392,9 +383,7 @@ test(
           cleanSource: cleanSource && isCleanReleaseSource(),
           version: manifest.version,
           tarball: tarballName,
-          sha512: createHash('sha512')
-            .update(await readFile(tarball))
-            .digest('hex'),
+          sha512: await sha512File(tarball),
           wasmBytes: wasm.byteLength,
           wasmGzipBytes: gzipSync(wasm).byteLength,
           glueBytes: glue.byteLength,

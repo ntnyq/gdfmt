@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { runNpm } from '../npm/cli.ts'
+import { execFileSync } from 'node:child_process'
+import { resolveNpmCli } from '../npm/cli.ts'
 import compatibility from './npm-compat.json' with { type: 'json' }
 import { compareVersions } from './project.ts'
 
@@ -18,7 +19,7 @@ export function validateNpmRuntime(
   assert.equal(
     npm,
     compatibility.version,
-    `release publication requires pinned npm ${compatibility.version}; review the temporary dist-tag patch before upgrading (RELEASING.md)`,
+    `release publication requires pinned npm ${compatibility.version}; review the temporary dist-tag patch before upgrading (docs/maintainers/releasing.md)`,
   )
 
   if (environment.GITHUB_ACTIONS === 'true') {
@@ -33,7 +34,11 @@ export function validateNpmRuntime(
 export function assertNpmRuntime(): void {
   validateNpmRuntime(
     process.versions.node,
-    runNpm(['--version'], { timeout: 10_000, killSignal: 'SIGKILL' }).trim(),
+    execFileSync(process.execPath, [resolveNpmCli(), '--version'], {
+      encoding: 'utf8',
+      timeout: 10_000,
+      killSignal: 'SIGKILL',
+    }).trim(),
     process.env,
   )
 }

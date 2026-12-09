@@ -7,8 +7,11 @@ import { parseArgs } from 'node:util'
 import { releaseDirectory, validateFrozenRelease } from './artifacts.ts'
 import type { ReleasePackage } from './artifacts.ts'
 import { assertNpmRuntime } from './auth.ts'
-import { runReleaseCommand, runReleaseNpm } from './commands.ts'
-import { logReleaseProgress } from './progress.ts'
+import {
+  logReleaseProgress,
+  runReleaseCommand,
+  runReleaseNpm,
+} from './commands.ts'
 import {
   assertCleanReleaseSource,
   compareVersions,
@@ -22,6 +25,7 @@ import {
   confirmRegistryWrite,
   npmRegistry,
   npmVersion,
+  reconcileRegistryWrite,
   registryJson,
   waitForNpm,
   waitForNpmInstall,
@@ -241,11 +245,8 @@ export async function publishNpm(
       await operations.publish(entry, directory)
     } catch (error) {
       // An ambiguous upload must be reconciled before submitting more writes.
-      await confirmRegistryWrite(
-        () => {
-          throw error
-        },
-        () => operations.wait(entry.name, release.version, entry.integrity),
+      await reconcileRegistryWrite(error, () =>
+        operations.wait(entry.name, release.version, entry.integrity),
       )
     }
   }

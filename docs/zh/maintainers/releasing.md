@@ -1,12 +1,12 @@
 # 发布 gdfmt
 
-[English](RELEASING.md)
+[English](../../maintainers/releasing.md)
 
 Rust workspace 与公开 npm 包使用统一版本。推送 `v版本号` tag 后，`release.yml` 等待完整 Rust CI 与 npm 平台矩阵通过，冻结产物，依次发布 crates.io、npm，最后创建 GitHub Release。普通分支推送和 PR 只运行检查。
 
 仓库变量 **`RELEASE_ENABLED` 必须等于 `true`** 才允许实际发布。没有配置时，tag 只触发验证和产物准备。手动运行工作流的 `publish` 默认关闭。构建、测试和冻结产物不需要 registry token。
 
-首个正式版本的剩余验收工作见 [0.1.0 发布检查清单](RELEASE_CHECKLIST.zh-CN.md)。
+首个正式版本的验收结果见 [0.1.0 发布检查清单](../research/0.1.0-release-checklist.md)。
 
 ## 当前 0.1.0 准备状态
 
@@ -14,12 +14,12 @@ Rust workspace 与公开 npm 包使用统一版本。推送 `v版本号` tag 后
 使用独立扩展 **0.2.1**，不带预发布标记。[PR #3](https://github.com/ntnyq/gdfmt/pull/3)
 已 squash 合并为 `d98db6b0463d91e6449f2c84dd62026ceb0698cd`，tag 为 `v0.1.0`。
 [Release 运行 40118540445](https://github.com/ntnyq/gdfmt/actions/runs/40118540445)
-对该修订完成验证与冻结后发布两个 registry。[发布报告](docs/zh/research/0.1.0-publication.md)
+对该修订完成验证与冻结后发布两个 registry。[发布报告](../research/0.1.0-publication.md)
 记录原 bundle、十五个 registry 包、真实消费者与全部 24 个 GitHub 附件。
 源码 CI 演练及 rc.1 报告保留原历史身份。全部七个 npm `next` 保持 rc.1，
 `candidate` 与 `latest` 指向 0.1.0。Marketplace 正式上线及剩余 owner 账号证据独立跟进。
 
-[registry 与环境审查](docs/zh/research/0.1.0-registry-readiness-review.md)记录了
+[registry 与环境审查](../research/0.1.0-registry-readiness-review.md)记录了
 2026-10-23 的初次只读快照及后续分支/tag 保护落实情况。八个 crate 和七个 npm 包均已存在，公开 owner/maintainer
 均为 `ntnyq`，alpha.6 已在
 [发布运行 39749770445 的第 2 次尝试](https://github.com/ntnyq/gdfmt/actions/runs/39749770445/attempts/2)
@@ -28,10 +28,10 @@ Rust workspace 与公开 npm 包使用统一版本。推送 `v版本号` tag 后
 `release` environment 已存在并允许 `v*` tag，仓库变量 `RELEASE_ENABLED` 已为
 `true`。`main` 分支保护与已启用的
 [Version tags ruleset](https://github.com/ntnyq/gdfmt/rules/25720774) 已配置并验证，
-预期设置记录在 [repository-protection.json](.github/repository-protection.json)，
+预期设置记录在 [repository-protection.json](https://github.com/ntnyq/gdfmt/blob/main/.github/repository-protection.json)，
 维护者例外见下文。Environment 部署准入与 tag 创建、修改及删除保护仍是不同的控制。
 
-[最初 Trusted Publisher/账号审查](docs/zh/research/0.1.0-trusted-publisher-review.md)
+[最初 Trusted Publisher/账号审查](../research/0.1.0-trusted-publisher-review.md)
 记录历史私有配置读取限制。rc.1 已实际证明十五个 Trusted Publisher，以及 npm
 直接发布/dist-tag 权限可用：全部 crate 的公开发布身份匹配本次运行/提交，全部
 npm 包记录 GitHub Trusted Publishing 和 provenance。保留 owner 配置完成确认；
@@ -89,7 +89,7 @@ npm 需要发布 7 个包：
 #### 已落实的分支与 tag 策略
 
 已审查的 REST 请求内容保存在
-[`.github/repository-protection.json`](.github/repository-protection.json)，用于记录
+[`.github/repository-protection.json`](https://github.com/ntnyq/gdfmt/blob/main/.github/repository-protection.json)，用于记录
 实际配置；工作流不会自动应用此文件。
 
 - **`main`：**要求 PR、分支保持最新、讨论已解决，以及现有 29 项 CI/npm/宿主
@@ -217,8 +217,8 @@ VS Code Marketplace 版本是独立的数字 SemVer，不允许前导零或预�
 
 检查版本差异、按需更新发布说明，并合并发布提交。
 
-已准备 0.1.0 的[英文说明](docs/releases/0.1.0.md)与
-[简体中文说明](docs/zh/releases/0.1.0.md)。请对照最终候选版本复核，发布完成后才
+已准备 0.1.0 的[英文说明](../../releases/0.1.0.md)与
+[简体中文说明](../releases/0.1.0.md)。请对照最终候选版本复核，发布完成后才
 移除草稿状态。当前工作流使用 GitHub 自动生成的说明；发布完成检查时，将这些
 双语内容整合到最终 GitHub Release 正文。仓库中的说明文件不会自动作为发布正文。
 
@@ -283,7 +283,7 @@ pnpm release:publish:npm --source ../gdfmt-release-source --artifacts target/rel
 ## WASM 与 VS Code 产物
 
 核心 0.1.0 建议以 GitHub Release 的六份冻结 VSIX 为交付基线，Marketplace
-正式发布独立跟进，不阻塞核心发布。[分发审查](docs/zh/research/0.1.0-editor-distribution-review.md)
+正式发布独立跟进，不阻塞核心发布。[分发审查](../research/0.1.0-editor-distribution-review.md)
 记录两条路线和剩余工作。截至 2026-10-23，公开 Gallery 已列出数字扩展 `0.1.0`
 的六种目标预发布；已检查的 macOS/Web 清单包含核心 `0.1.0-alpha.6`，不是核心正式版。
 
@@ -297,7 +297,7 @@ rc.1 GitHub Release 已提供六份冻结 VSIX，扩展数字版本 `0.2.0`、�
 
 正式 GitHub Release 已提供数字扩展 **0.2.1**、核心 **0.1.0** 的全部六份冻结
 VSIX，不带预发布标记。本次未上传 Marketplace；后续上传前仍需重查 Gallery
-可用性，详见[发布报告](docs/zh/research/0.1.0-publication.md)。
+可用性，详见[发布报告](../research/0.1.0-publication.md)。
 
 桌面 `pnpm -C editors/vscode test` 还会将 VSIX 安装到隔离临时配置，检查安装后扩展/核心版本、
 内置 server 字节并使用该 server 格式化 stdin。桌面冻结同时要求
@@ -315,4 +315,4 @@ VSIX，不带预发布标记。本次未上传 Marketplace；后续上传前仍�
 安装；手动更新或回滚后运行 **gdfmt: Show Version**。纯浏览器 VS Code 1.96.4
 没有本地/远程扩展管理 server 时，不提供该本地 VSIX 入口。现有 Gallery 预发布与
 开发侧载是独立路线；staging Web 宿主验收不能证明最终用户的 Gallery/VSIX 安装，
-详见[安装说明](docs/zh/guide/integrations.md#vs-code)。
+详见[安装说明](../guide/integrations.md#vs-code)。

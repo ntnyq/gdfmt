@@ -54,7 +54,7 @@ the remote extension host's platform.
 
 Source builds require the pinned Rust toolchain, Node 22.18+ on 22.x, Node 24.11+ on 24.x, or Node 26+,
 and the pnpm version in `package.json`. Run `pnpm install --frozen-lockfile` first.
-See [build setup](https://github.com/ntnyq/gdfmt/blob/main/CONTRIBUTING.md#wasm-and-editors).
+See [build setup](../maintainers/development.md#wasm-and-editors).
 Choose the native VSIX for the extension host's OS/CPU/libc; a WSL, SSH or container
 host needs its own matching target. Outputs are under `target/editors/TARGET/`.
 
@@ -129,7 +129,17 @@ exact mixed output must be retained. VS Code may normalize mixed endings when
 loading a file, before the formatter receives the buffer. When retained text determines a
 uniform ending, that output takes precedence over the configured structural EOL.
 
-Settings: `gdfmt.enable`, `gdfmt.serverPath` and `gdfmt.configPath`. Relative paths resolve from each workspace folder. Program selection is an explicit path, then a trusted workspace's `@gdfmt/gdfmt`, then the bundled executable. A selected program must match the extension's core version exactly. Workspace scripts use the extension host's Node runtime and must satisfy the npm package's Node requirement. Untrusted workspaces use only the bundled program and normal configuration discovery.
+- `gdfmt.enable` enables formatting and defaults to `true`.
+- `gdfmt.serverPath` selects a formatter executable or Node CLI script on desktop. It requires workspace trust and accepts an absolute path or a path relative to the workspace folder.
+- `gdfmt.configPath` selects an explicit configuration file. Leave it empty for automatic discovery. Relative paths resolve from the owning workspace folder. See [VS Code Web](#vs-code-web) for browser path restrictions.
+
+On desktop, gdfmt tries the explicit server path first, then the trusted
+workspace's `@gdfmt/gdfmt`, then the bundled executable. The selected program must
+match the extension's core version exactly. Node scripts use the extension host's
+Node runtime and must satisfy the npm package's Node requirement. In untrusted
+workspaces, desktop uses the bundled program and normal configuration discovery.
+Desktop configuration, overrides, EditorConfig and ignore rules follow the
+[CLI configuration guide](/guide/configuration).
 
 Commands: **gdfmt: Restart Server**, **gdfmt: Show Output**, **gdfmt: Show Version**. Multi-root folders have separate clients. Untitled documents use formatter defaults rather than project configuration. Their desktop session honors a trusted global `gdfmt.serverPath` when set, otherwise using the bundled program; save them into a project to apply project configuration. Use the separate Web VSIX below for browser and virtual workspaces.
 

@@ -194,6 +194,16 @@ test('Marketplace resumes only missing targets and rejects collisions before any
     expect(planMarketplacePublication(bundle, partial)).toStrictEqual(
       bundle.artifacts.slice(2),
     )
+    const duplicate = createListing(bundle)
+
+    duplicate.versions.push(duplicate.versions[0])
+    expect(() => planMarketplacePublication(bundle, duplicate)).toThrow(
+      /duplicate Gallery target/,
+    )
+    expect(() =>
+      isMarketplaceTargetValidated(bundle, duplicate, 'web'),
+    ).toThrow(/duplicate Gallery target/)
+
     const legacy = createListing(bundle)
 
     for (const version of legacy.versions) {

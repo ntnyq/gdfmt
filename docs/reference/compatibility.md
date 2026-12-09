@@ -44,7 +44,7 @@ When adopting gdfmt, start with `gdfmt --diff .`, review a dedicated formatting 
 
 The repository keeps original fixtures, per-version engine expectations, a syntax inventory and pinned project trials. The engine harness checks original and formatted scripts against exact Godot binaries using `--check-only`; it does not execute scripts. Analyzer failures are classified separately from syntax failures.
 
-Reproduction commands and engine pins are in [contributing](https://github.com/ntnyq/gdfmt/blob/main/CONTRIBUTING.md#engine-comparisons). The machine-readable records remain under [`tests/compatibility`](https://github.com/ntnyq/gdfmt/tree/main/tests/compatibility) and [`tests/project-trials`](https://github.com/ntnyq/gdfmt/tree/main/tests/project-trials).
+Reproduction commands and engine pins are in [engine comparisons](../maintainers/development.md#engine-comparisons). The machine-readable records remain under [`tests/compatibility`](https://github.com/ntnyq/gdfmt/tree/main/tests/compatibility) and [`tests/project-trials`](https://github.com/ntnyq/gdfmt/tree/main/tests/project-trials).
 
 The [pre-0.1.0 full project trial](../research/0.1.0-project-trials-review.md)
 rechecked 606 pinned scripts under the 4.7 profile. All 2,420 accepted layouts

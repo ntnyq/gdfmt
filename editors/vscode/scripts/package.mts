@@ -9,10 +9,11 @@ import {
   rm,
   writeFile,
 } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createVSIX } from '@vscode/vsce'
-import { run, targets } from '../../../scripts/npm/build.ts'
+import { targets } from '../../../scripts/npm/build.ts'
+import { run } from '../../../scripts/npm/cli.ts'
 import {
   checkRelease,
   gitRevision,
@@ -29,6 +30,75 @@ const vsixTargets: Record<string, string> = {
   'linux-x64-gnu': 'linux-x64',
   'linux-x64-musl': 'alpine-x64',
   'win32-x64-msvc': 'win32-x64',
+  web: 'web',
+}
+
+const outputRoot = resolve(repositoryRoot, 'target/editors')
+export const webStagingRoot: string = join(outputRoot, 'staging', 'web')
+
+async function createExtensionVsix(
+  target: string,
+  version: string,
+): Promise<string> {
+  const staging = join(outputRoot, 'staging', target)
+  const directory = join(outputRoot, target)
+  const vsix = join(directory, `gdfmt-${version}-${target}.vsix`)
+
+  await stageExtension(staging, target === 'web' ? 'web' : 'native')
+  await mkdir(directory, { recursive: true })
+  await createVSIX({
+    cwd: staging,
+    packagePath: vsix,
+    target: vsixTargets[target],
+    dependencies: false,
+    preRelease: version.includes('-'),
+  })
+
+  return vsix
+}
+
+function writeVsixReceipt(
+  vsix: string,
+  receipt: Record<string, unknown>,
+): Promise<void> {
+  return writeFile(
+    join(dirname(vsix), 'acceptance.json'),
+    `${JSON.stringify(receipt, null, 2)}\n`,
+  )
+}
+
+async function recordPackagedVsix(
+  vsix: string,
+  target: string,
+  coreVersion: string,
+  evidence: Record<string, boolean>,
+): Promise<void> {
+  const { version: extensionVersion } = readJson(
+    join(extensionRoot, 'package.json'),
+  )
+  const bytes = await readFile(vsix)
+
+  await writeVsixReceipt(vsix, {
+    schemaVersion: 1,
+    revision: gitRevision(),
+    cleanSource: isCleanReleaseSource(),
+    coreVersion,
+    extensionVersion,
+    target,
+    file: basename(vsix),
+    sha512: createHash('sha512').update(bytes).digest('hex'),
+    ...evidence,
+    published: false,
+  })
+}
+
+export async function recordExtensionHostAcceptance(
+  vsix: string,
+  evidence: Record<string, boolean | string>,
+): Promise<void> {
+  const receipt = readJson(join(dirname(vsix), 'acceptance.json'))
+
+  await writeVsixReceipt(vsix, { ...receipt, ...evidence })
 }
 
 export async function packageExtension(triple?: string): Promise<string> {
@@ -64,24 +134,7 @@ export async function packageExtension(triple?: string): Promise<string> {
   )
   if (target.os !== 'win32') await chmod(join(server, binary), 0o755)
 
-  const manifest = readJson(join(extensionRoot, 'package.json'))
-  const destination = resolve(repositoryRoot, 'target/editors', target.id)
-
-  await mkdir(destination, { recursive: true })
-  const vsix = join(
-    destination,
-    `gdfmt-${manifest.gdfmtVersion}-${target.id}.vsix`,
-  )
-  const staging = resolve(repositoryRoot, 'target/editors/staging', target.id)
-
-  await stageExtension(staging, 'native')
-  await createVSIX({
-    cwd: staging,
-    packagePath: vsix,
-    target: vsixTargets[target.id],
-    dependencies: false,
-    preRelease: coreVersion.includes('-'),
-  })
+  const vsix = await createExtensionVsix(target.id, coreVersion)
   const isNativeSmokePassed = target.triple === host
 
   if (isNativeSmokePassed)
@@ -89,31 +142,26 @@ export async function packageExtension(triple?: string): Promise<string> {
       execFileSync(join(server, binary), ['--version'], {
         encoding: 'utf8',
       }).trim(),
-      `gdfmt ${manifest.gdfmtVersion}`,
+      `gdfmt ${coreVersion}`,
     )
 
-  const bytes = await readFile(vsix)
+  await recordPackagedVsix(vsix, target.id, coreVersion, {
+    nativeSmokePassed: isNativeSmokePassed,
+    extensionHostPassed: false,
+  })
 
-  await writeFile(
-    join(destination, 'acceptance.json'),
-    `${JSON.stringify(
-      {
-        schemaVersion: 1,
-        revision: gitRevision(),
-        cleanSource: isCleanReleaseSource(),
-        coreVersion: manifest.gdfmtVersion,
-        extensionVersion: manifest.version,
-        target: target.id,
-        file: vsix.split(/[\\/]/).pop(),
-        sha512: createHash('sha512').update(bytes).digest('hex'),
-        nativeSmokePassed: isNativeSmokePassed,
-        extensionHostPassed: false,
-        published: false,
-      },
-      null,
-      2,
-    )}\n`,
-  )
+  return vsix
+}
+
+export async function packageWebExtension(): Promise<string> {
+  const coreVersion = checkRelease()
+
+  runTsdown('--filter', 'web-extension', '--filter', 'web-worker')
+  const vsix = await createExtensionVsix('web', coreVersion)
+
+  await recordPackagedVsix(vsix, 'web', coreVersion, {
+    webExtensionHostPassed: false,
+  })
 
   return vsix
 }
@@ -122,4 +170,8 @@ if (
   process.argv[1] &&
   resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 )
-  console.log(await packageExtension(process.argv[2]))
+  console.log(
+    process.argv[2] === '--web'
+      ? await packageWebExtension()
+      : await packageExtension(process.argv[2]),
+  )

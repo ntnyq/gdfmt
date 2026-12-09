@@ -2,9 +2,15 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { resolveNpmCli } from '../npm/cli.ts'
-import { logReleaseProgress } from './progress.ts'
 
 const NPM_COMMAND_TIMEOUT_MS = 180_000
+
+/**
+ * Identifies release stages and retry activity without logging credentials.
+ */
+export function logReleaseProgress(message: string): void {
+  console.log(`[release ${new Date().toISOString()}] ${message}`)
+}
 
 export interface ReleaseCommandOptions {
   label: string

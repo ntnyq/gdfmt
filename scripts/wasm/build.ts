@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { run } from '../npm/build.ts'
+import { copyPackageLicenses } from '../npm/artifacts.ts'
+import { run } from '../npm/cli.ts'
 import {
   repositoryRoot,
   workspaceVersion,
@@ -67,18 +68,17 @@ export async function buildWasm(): Promise<void> {
       1,
     )
 
-  assert.ok(glue.includes('export { initSync, __wbg_init as default };'))
-  glue = glue
-    .replace(/export function /g, 'function ')
-    .replace('export { initSync, __wbg_init as default };', '')
+  const initExport = 'export { initSync, __wbg_init as default };'
+
+  assert.ok(glue.includes(initExport))
+  glue = glue.replace(/export function /g, 'function ').replace(initExport, '')
   assert.ok(!/^export /m.test(glue), 'unhandled export in wasm-bindgen glue')
   await writeFile(
     gluePath,
     `export function createBindings() {\n${glue}\nreturn {init: __wbg_init, formatText: format_text, parseConfig: parse_config, resolveTextOptions: resolve_text_options};\n}\n`,
   )
-  await rm(resolve(dist, 'binding.d.ts'), { force: true })
-  await rm(resolve(dist, 'binding_bg.wasm.d.ts'), { force: true })
-  await rm(resolve(dist, '.gitignore'), { force: true })
+  for (const file of ['binding.d.ts', 'binding_bg.wasm.d.ts', '.gitignore'])
+    await rm(resolve(dist, file), { force: true })
   await copyFile(
     resolve(wasmPackageRoot, 'src/index.mjs'),
     resolve(dist, 'index.mjs'),
@@ -90,45 +90,44 @@ export async function buildWasm(): Promise<void> {
     'utf8',
   )
 
-  assert.ok(apiTypes.includes('../../gdfmt/src/index.d.cts'))
+  const nativeTypesImport = '../../gdfmt/src/index.d.cts'
+
+  assert.ok(apiTypes.includes(nativeTypesImport))
   await writeFile(
     resolve(dist, 'index.d.mts'),
-    apiTypes.replaceAll('../../gdfmt/src/index.d.cts', './types.js'),
+    apiTypes.replaceAll(nativeTypesImport, './types.js'),
   )
+  const nativeSource = resolve(repositoryRoot, 'packages/gdfmt/src')
   const validation = await readFile(
-    resolve(repositoryRoot, 'packages/gdfmt/src/text-options.cjs'),
+    resolve(nativeSource, 'text-options.cjs'),
     'utf8',
+  )
+  const validationExports = '{ text, object, encodeOptions }'
+  const commonJsExport = `module.exports = ${validationExports}`
+
+  assert.ok(validation.includes(commonJsExport))
+  await writeFile(
+    resolve(dist, 'text-options.mjs'),
+    validation.replace(commonJsExport, `export ${validationExports}`),
+  )
+  const declarations = await readFile(
+    resolve(nativeSource, 'index.d.cts'),
+    'utf8',
+  )
+  const resolvedConfigStart = declarations.indexOf(
+    'export interface ResolvedConfig',
   )
 
   assert.ok(
-    validation.includes('module.exports = { text, object, encodeOptions }'),
+    resolvedConfigStart >= 0,
+    'native declarations must include ResolvedConfig',
   )
-  await writeFile(
-    resolve(dist, 'text-options.mjs'),
-    validation.replace(
-      'module.exports = { text, object, encodeOptions }',
-      'export { text, object, encodeOptions }',
-    ),
-  )
-  const declarations = await readFile(
-    resolve(repositoryRoot, 'packages/gdfmt/src/index.d.cts'),
-    'utf8',
-  )
-
-  assert.ok(declarations.includes('export interface ResolvedConfig'))
   await writeFile(
     resolve(dist, 'types.d.ts'),
-    declarations.slice(
-      0,
-      declarations.indexOf('export interface ResolvedConfig'),
-    ),
+    declarations.slice(0, resolvedConfigStart),
   )
 
-  for (const name of ['LICENSE', 'LICENSE-THIRD-PARTY'])
-    await copyFile(
-      resolve(repositoryRoot, name),
-      resolve(wasmPackageRoot, name),
-    )
+  await copyPackageLicenses(wasmPackageRoot)
 }
 
 if (

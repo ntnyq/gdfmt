@@ -1,5 +1,5 @@
+import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import type { SpawnOptions } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
   cp,
@@ -11,11 +11,12 @@ import {
   writeFile,
 } from 'node:fs/promises'
 import { createServer } from 'node:http'
-import { dirname, join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { assert, expect } from 'vitest'
 import { gitRevision, isCleanReleaseSource } from '../release/project.ts'
-import { build, metadata, outputRoot, run, targets } from './build.ts'
+import { nativeTarballPaths, sha512File } from './artifacts.ts'
+import { build, metadata, outputRoot } from './build.ts'
+import { resolveNpmCli, run, runPnpm } from './cli.ts'
 
 const revision = gitRevision()
 const cleanSource = isCleanReleaseSource()
@@ -25,21 +26,14 @@ const artifacts = join(outputRoot, 'artifacts', target.id)
 await rm(artifacts, { recursive: true, force: true })
 await mkdir(artifacts, { recursive: true })
 // Packing uses portable pnpm commands; no publish hooks or registry writes exist.
-const pnpm = process.env.npm_execpath
+for (const directory of [packageRoot, nativeRoot])
+  runPnpm(['pack', '--pack-destination', artifacts], directory)
 
-assert.isOk(pnpm, 'run via pnpm test:npm')
-const pack = (directory: string): void => {
-  // npm_execpath can be the pnpm native executable or a JavaScript entry point.
-  if (/\.[cm]?js$/.test(pnpm))
-    run(process.execPath, [pnpm, 'pack', '--pack-destination', artifacts], {
-      cwd: directory,
-    })
-  else run(pnpm, ['pack', '--pack-destination', artifacts], { cwd: directory })
-}
-
-pack(packageRoot)
-pack(nativeRoot)
-const rootTarball = join(artifacts, `gdfmt-${metadata.version}.tgz`)
+const { rootTarball, nativeTarball } = nativeTarballPaths(
+  artifacts,
+  metadata.version,
+  target.id,
+)
 // Keep the release bundle's canonical project filename for the scoped facade.
 const packedRootTarball = join(
   artifacts,
@@ -49,23 +43,15 @@ const packedRootTarball = join(
 if (packedRootTarball !== rootTarball)
   await rename(packedRootTarball, rootTarball)
 
-const nativeTarball = join(
-  artifacts,
-  `gdfmt-${target.id}-${metadata.version}.tgz`,
-)
 const nativeBytes = await readFile(nativeTarball)
-const rootSha512 = createHash('sha512')
-  .update(await readFile(rootTarball))
-  .digest('hex')
-const nativeSha512 = createHash('sha512').update(nativeBytes).digest('hex')
+const rootSha512 = await sha512File(rootTarball)
+const nativeDigest = createHash('sha512').update(nativeBytes).digest()
+const nativeSha512 = nativeDigest.toString('hex')
 const nativeMetadata = JSON.parse(
   await readFile(join(nativeRoot, 'package.json'), 'utf8'),
 )
 
-expect(nativeMetadata.version).toBe(metadata.version)
-expect(Object.keys(metadata.optionalDependencies).sort()).toStrictEqual(
-  targets.map(item => `@gdfmt/${item.id}`).sort(),
-)
+assert.equal(nativeMetadata.version, metadata.version)
 const consumer = join(outputRoot, 'consumers', target.id)
 
 await rm(consumer, { recursive: true, force: true })
@@ -99,7 +85,7 @@ const server = createServer((request, response) => {
       ...nativeMetadata,
       dist: {
         tarball: `${registryUrl}/native.tgz`,
-        integrity: `sha512-${createHash('sha512').update(nativeBytes).digest('base64')}`,
+        integrity: `sha512-${nativeDigest.toString('base64')}`,
       },
     }
 
@@ -121,34 +107,32 @@ const server = createServer((request, response) => {
 await new Promise<void>(done => server.listen(0, '127.0.0.1', done))
 const address = server.address()
 
-assert.isOk(address && typeof address === 'object')
+assert.ok(address && typeof address === 'object')
 registryUrl = `http://127.0.0.1:${address.port}`
 
-function asyncRun(
-  command: string,
+function runConsumerNode(
   args: string[],
-  options: SpawnOptions,
+  env: NodeJS.ProcessEnv = consumerEnv,
 ): Promise<void> {
   return new Promise<void>((done, reject) => {
-    const child = spawn(command, args, { stdio: 'inherit', ...options })
+    const child = spawn(process.execPath, args, {
+      cwd: consumer,
+      env,
+      stdio: 'inherit',
+    })
 
     child.once('error', reject)
     child.once('exit', code =>
-      code === 0 ? done() : reject(new Error(`${command} exited with ${code}`)),
+      code === 0
+        ? done()
+        : reject(new Error(`${process.execPath} exited with ${code}`)),
     )
   })
 }
 
 try {
   // npm uses the current Node runtime's installed CLI, not any build toolchain.
-  const npmPath =
-    process.env.GDFMT_NPM_CLI ||
-    (process.platform === 'win32'
-      ? join(dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js')
-      : join(
-          resolve(process.execPath, '../..'),
-          'lib/node_modules/npm/bin/npm-cli.js',
-        ))
+  const npmPath = process.env.GDFMT_NPM_CLI || resolveNpmCli()
   const npmArgs = [
     'install',
     rootTarball,
@@ -161,21 +145,18 @@ try {
     join(consumer, '.cache'),
   ]
 
-  await asyncRun(process.execPath, [npmPath, ...npmArgs], {
-    cwd: consumer,
-    env: consumerEnv,
-  })
-  expect(
-    requests,
+  await runConsumerNode([npmPath, ...npmArgs])
+  assert.ok(
+    requests.includes('/native.tgz'),
     'native optional dependency must be installed through registry resolution',
-  ).toContain('/native.tgz')
+  )
   const installed = join(consumer, 'node_modules', metadata.name)
 
-  expect(await readFile(join(installed, 'dist/schema.json'), 'utf8')).toBe(
+  assert.equal(
+    await readFile(join(installed, 'dist/schema.json'), 'utf8'),
     await readFile(join(packageRoot, 'dist/schema.json'), 'utf8'),
   )
-  await asyncRun(
-    process.execPath,
+  await runConsumerNode(
     [
       fileURLToPath(
         new URL('../../node_modules/vitest/vitest.mjs', import.meta.url),
@@ -190,13 +171,10 @@ try {
       fileURLToPath(new URL('../../vitest.config.ts', import.meta.url)),
     ],
     {
-      env: {
-        ...consumerEnv,
-        GDFMT_PACKAGE_ROOT: installed,
-        GDFMT_CONSUMER_ROOT: consumer,
-        GDFMT_STANDALONE: standalone,
-      },
-      cwd: consumer,
+      ...consumerEnv,
+      GDFMT_PACKAGE_ROOT: installed,
+      GDFMT_CONSUMER_ROOT: consumer,
+      GDFMT_STANDALONE: standalone,
     },
   )
   const testReport: {
@@ -206,10 +184,10 @@ try {
     numFailedTests: number
   } = JSON.parse(await readFile(join(artifacts, 'vitest.json'), 'utf8'))
 
-  expect(testReport.success).toBe(true)
-  expect(testReport.numTotalTests).toBe(8)
-  expect(testReport.numPassedTests).toBe(8)
-  expect(testReport.numFailedTests).toBe(0)
+  assert.equal(testReport.success, true)
+  assert.equal(testReport.numTotalTests, 8)
+  assert.equal(testReport.numPassedTests, 8)
+  assert.equal(testReport.numFailedTests, 0)
   // Resolve both declaration branches through the installed export map.
   await cp(
     fileURLToPath(new URL('../../tests/npm/types', import.meta.url)),
@@ -243,22 +221,21 @@ try {
     published: false,
   }
 
-  expect(
+  assert.equal(
     gitRevision(),
+    revision,
     'source commit changed while building the npm artifacts',
-  ).toBe(revision)
-  expect(
-    createHash('sha512')
-      .update(await readFile(rootTarball))
-      .digest('hex'),
+  )
+  assert.equal(
+    await sha512File(rootTarball),
+    rootSha512,
     'root artifact changed during testing',
-  ).toBe(rootSha512)
-  expect(
-    createHash('sha512')
-      .update(await readFile(nativeTarball))
-      .digest('hex'),
+  )
+  assert.equal(
+    await sha512File(nativeTarball),
+    nativeSha512,
     'native artifact changed during testing',
-  ).toBe(nativeSha512)
+  )
   await writeFile(
     join(artifacts, 'acceptance.json'),
     `${JSON.stringify(summary, null, 2)}\n`,

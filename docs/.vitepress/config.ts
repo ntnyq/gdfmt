@@ -129,10 +129,7 @@ export default defineConfig({
           { text: 'Guide', link: '/guide/' },
           { text: 'Reference', link: '/reference/cli' },
           { text: 'Playground', link: '/playground' },
-          {
-            text: 'Contributing',
-            link: 'https://github.com/ntnyq/gdfmt/blob/main/CONTRIBUTING.md',
-          },
+          { text: 'Contributing', link: '/maintainers/development' },
         ],
         sidebar: englishSidebar,
         outline: { label: 'On this page', level: [2, 3] },
@@ -152,10 +149,7 @@ export default defineConfig({
           { text: '指南', link: '/zh/guide/' },
           { text: '参考', link: '/zh/reference/cli' },
           { text: '演练场', link: '/zh/playground' },
-          {
-            text: '参与贡献',
-            link: 'https://github.com/ntnyq/gdfmt/blob/main/CONTRIBUTING.md',
-          },
+          { text: '参与贡献', link: '/zh/maintainers/development' },
         ],
         sidebar: chineseSidebar,
         outline: { label: '本页目录', level: [2, 3] },

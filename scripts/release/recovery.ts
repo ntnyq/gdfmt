@@ -3,8 +3,7 @@ import { appendFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { runReleaseCommand } from './commands.ts'
-import { logReleaseProgress } from './progress.ts'
+import { logReleaseProgress, runReleaseCommand } from './commands.ts'
 import {
   assertCleanReleaseSource,
   readObject,

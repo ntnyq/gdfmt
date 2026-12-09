@@ -1,13 +1,13 @@
 # Publishing gdfmt
 
-[简体中文](RELEASING.zh-CN.md)
+[简体中文](../zh/maintainers/releasing.md)
 
 The Rust workspace and public npm packages share one version. A `vVERSION` tag runs the full Rust CI and the complete npm matrix, freezes the artifacts, publishes crates.io, publishes npm, and then creates a GitHub Release. Ordinary branch pushes and pull requests only validate changes.
 
 Registry writes are disabled until the GitHub repository variable `RELEASE_ENABLED` is exactly `true`. Manual workflow runs default to validation only. No registry credentials are needed to build, test or freeze artifacts.
 
-Track the first stable release's remaining acceptance work in the
-[0.1.0 release checklist](RELEASE_CHECKLIST.md).
+The first stable release's acceptance results are recorded in the
+[0.1.0 release checklist](../research/0.1.0-release-checklist.md).
 
 ## Current 0.1.0 readiness
 
@@ -17,13 +17,13 @@ VSIX files use independent extension **0.2.1**, without the prerelease flag.
 `d98db6b0463d91e6449f2c84dd62026ceb0698cd` and tagged `v0.1.0`.
 [Release run 40118540445](https://github.com/ntnyq/gdfmt/actions/runs/40118540445)
 validated and froze that revision before publishing both registries.
-The [publication report](docs/research/0.1.0-publication.md) records the original
+The [publication report](../research/0.1.0-publication.md) records the original
 bundle, fifteen registry payloads, real consumers and all 24 GitHub assets.
 The clean-source CI rehearsal and rc.1 reports retain their historical identities.
 All seven npm `next` tags retain rc.1; `candidate` and `latest` point to 0.1.0.
 Marketplace stable rollout and the remaining owner-account evidence stay separate.
 
-The [registry and environment review](docs/research/0.1.0-registry-readiness-review.md)
+The [registry and environment review](../research/0.1.0-registry-readiness-review.md)
 records the initial read-only snapshot and the branch/tag protection follow-up
 from 2026-10-23. All eight crates and seven npm
 packages already exist under public owner/maintainer `ntnyq`, and alpha.6 was
@@ -35,11 +35,11 @@ The `release` environment exists and permits `v*` tags; the repository variable
 `RELEASE_ENABLED` is already `true`. `main` branch protection and the active
 [Version tags ruleset](https://github.com/ntnyq/gdfmt/rules/25720774) are now
 configured and verified. Their expected settings are recorded in
-[repository-protection.json](.github/repository-protection.json), with maintainer
+[repository-protection.json](https://github.com/ntnyq/gdfmt/blob/main/.github/repository-protection.json), with maintainer
 exceptions described below. Environment deployment admission remains separate
 from tag creation, modification and deletion protection.
 
-The [initial Trusted Publisher/account review](docs/research/0.1.0-trusted-publisher-review.md)
+The [initial Trusted Publisher/account review](../research/0.1.0-trusted-publisher-review.md)
 records historical private-configuration read limits. The rc.1 release now proves
 all fifteen functional Trusted Publishers and npm direct-publish/dist-tag rights:
 every crate's public publishing identity matches the release run/commit, and every
@@ -100,7 +100,7 @@ No `NPM_TOKEN`, `CARGO_REGISTRY_TOKEN` or personal GitHub token secret is needed
 #### Applied branch and tag policy
 
 The reviewed REST request bodies live in
-[`.github/repository-protection.json`](.github/repository-protection.json).
+[`.github/repository-protection.json`](https://github.com/ntnyq/gdfmt/blob/main/.github/repository-protection.json).
 They document the applied settings; workflows do not automatically apply this file.
 
 - **`main`:** require a PR, an up-to-date branch, resolved conversations and all
@@ -236,8 +236,8 @@ independent of Cargo/npm release versions.
 
 Review the version diff, update release notes as needed, and merge the release commit.
 
-Prepared 0.1.0 notes are available in [English](docs/releases/0.1.0.md) and
-[Simplified Chinese](docs/zh/releases/0.1.0.md). Recheck them against the final
+Prepared 0.1.0 notes are available in [English](../releases/0.1.0.md) and
+[Simplified Chinese](../zh/releases/0.1.0.md). Recheck them against the final
 candidate and remove the draft status only when publication is complete. The
 current workflow uses GitHub-generated notes; incorporate this bilingual text
 into the final GitHub Release body as part of the publication-completion review.
@@ -266,7 +266,7 @@ The Rust CLI is installed back from crates.io with an exact `=VERSION` requireme
 
 For core 0.1.0, use the six frozen GitHub Release VSIX assets as the delivery
 baseline; Marketplace stable publication is an independent follow-up, not a
-core-release gate. The [distribution review](docs/research/0.1.0-editor-distribution-review.md)
+core-release gate. The [distribution review](../research/0.1.0-editor-distribution-review.md)
 records both routes and remaining work. Public Gallery metadata on 2026-10-23
 already lists numeric extension `0.1.0` as a six-target prerelease; inspected
 macOS/Web manifests contain core `0.1.0-alpha.6`. It is not a stable core release.
@@ -279,7 +279,7 @@ as a Gallery prerelease, select another unused numeric version for stable.
 The stable GitHub Release now provides numeric extension **0.2.1** with core
 **0.1.0** across all six frozen VSIX targets, without a prerelease flag. The core
 release did not upload to Marketplace. The same six frozen files were published
-as stable on 2026-10-26; see the [rollout report](docs/research/0.1.0-marketplace.md).
+as stable on 2026-10-26; see the [rollout report](../research/0.1.0-marketplace.md).
 Do not reuse the existing Gallery prerelease version or publish the raw source
 directory. Verify publisher access/authentication, publish frozen VSIX bytes through
 a separately authorized process and verify installed stable consumers for every target.
@@ -319,7 +319,7 @@ manual updates or rollback. Browser-only VS Code 1.96.4 does not offer this loca
 VSIX action without a local/remote extension-management server. Its existing
 Gallery stable release or developer sideloading are separate routes; staged Web host
 acceptance does not prove end-user Gallery/VSIX installation. See
-[installation details](docs/guide/integrations.md#vs-code).
+[installation details](../guide/integrations.md#vs-code).
 
 `release:version` updates the WASM npm version and the extension's `gdfmtVersion`;
 the numeric extension version is maintained independently. `gdfmt_wasm` is excluded
@@ -341,7 +341,7 @@ The independent Marketplace publisher uses only the six frozen `editors/` VSIX
 files from an accepted stable core release. Obtain the manifest SHA-256 and full
 source revision from the reviewed release evidence, independently of the downloaded
 bundle. For core 0.1.0 these are recorded in
-[`0.1.0-publication.json`](docs/research/0.1.0-publication.json).
+[`0.1.0-publication.json`](https://github.com/ntnyq/gdfmt/blob/main/docs/research/0.1.0-publication.json).
 
 ```sh
 pnpm exec vsce verify-pat ntnyq

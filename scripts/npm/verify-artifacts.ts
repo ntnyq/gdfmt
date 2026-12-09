@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
-import { readFile, writeFile } from 'node:fs/promises'
+import { writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { gitRevision, readObject } from '../release/project.ts'
+import { gitRevision, readJson, readObject } from '../release/project.ts'
+import { nativeTarballPaths, sha512File } from './artifacts.ts'
 import { metadata, targets } from './build.ts'
 
 export interface VerifiedReceipt {
@@ -56,9 +56,7 @@ export async function verifyArtifacts(
   directory: string,
   local: boolean = false,
 ): Promise<VerifiedMatrix> {
-  const runtimeHeader = readObject(
-    JSON.parse(JSON.stringify(process.report.getReport())),
-  ).header
+  const runtimeHeader = readObject(process.report.getReport()).header
   const libc =
     runtimeHeader &&
     typeof runtimeHeader === 'object' &&
@@ -93,11 +91,7 @@ export async function verifyArtifacts(
   let cleanSource = true
 
   for (const entry of entries) {
-    const receipt = readObject(
-      JSON.parse(
-        await readFile(join(entry.directory, 'acceptance.json'), 'utf8'),
-      ),
-    )
+    const receipt = readJson(join(entry.directory, 'acceptance.json'))
 
     assert.equal(receipt.passed, true)
     assert.equal(receipt.published, false)
@@ -120,10 +114,10 @@ export async function verifyArtifacts(
     assert.equal(receipt.version, metadata.version)
     assert.equal(receipt.node, entry.node)
     assert.equal(receipt.tests, 8)
-    const rootTarball = join(entry.directory, `gdfmt-${metadata.version}.tgz`)
-    const nativeTarball = join(
+    const { rootTarball, nativeTarball } = nativeTarballPaths(
       entry.directory,
-      `gdfmt-${entry.target.id}-${metadata.version}.tgz`,
+      metadata.version,
+      entry.target.id,
     )
 
     assert.deepEqual(packedMetadata(rootTarball), metadata)
@@ -137,9 +131,7 @@ export async function verifyArtifacts(
       native.libc,
       entry.target.libc ? [entry.target.libc] : undefined,
     )
-    const hash = createHash('sha512')
-      .update(await readFile(rootTarball))
-      .digest('hex')
+    const hash = await sha512File(rootTarball)
 
     rootHash ??= hash
     assert.equal(
@@ -147,9 +139,7 @@ export async function verifyArtifacts(
       hash,
       'root tarball must match the tested bytes',
     )
-    const nativeHash = createHash('sha512')
-      .update(await readFile(nativeTarball))
-      .digest('hex')
+    const nativeHash = await sha512File(nativeTarball)
 
     assert.equal(
       receipt.nativeSha512,

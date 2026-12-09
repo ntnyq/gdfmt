@@ -19,7 +19,7 @@ Rust。`latest` 正式通道会移动，需要可复现构建时固定精确版�
 从仓库源码构建时，先运行 `pnpm install --frozen-lockfile`，再运行
 `pnpm build:wasm`。构建需要 Node 22.x 的 22.13+、Node 24.x 或 Node 26.x、仓库声明的 pnpm
 版本、`wasm-pack` 和 `wasm32-unknown-unknown` Rust 目标，详见
-[构建准备](https://github.com/ntnyq/gdfmt/blob/main/CONTRIBUTING.md#wasm-and-editors)。
+[构建准备](../../maintainers/development.md#wasm-and-editors)。
 
 ## 加载与打包器
 
@@ -82,7 +82,7 @@ const result = formatter.formatSync('var value=1\n', options)
 
 ## 契约与边界
 
-非法参数抛错；源码错误返回 `output: null`、`changed: false` 和结构化 diagnostics。输出为 null 时不能产生编辑。成功输出仍需通过共享 Rust 核心的重解析、结构等价和幂等检查。诊断区间以 UTF-8 字节计数，不能直接当作 JavaScript UTF-16 位置。源码限制为 16 MiB。
+非法参数抛错；源码错误返回 `output: null`、`changed: false` 和结构化 diagnostics。输出为 null 时不能产生编辑。成功输出仍需通过共享 Rust 核心的重解析、结构等价和幂等检查。诊断区间使用半开的 UTF-8 字节偏移，计入 BOM 和 CRLF 字节。用于 JavaScript UTF-16 位置前需要转换。源码限制为 16 MiB。
 
 实例拥有独立 WASM 内存，可以被垃圾回收。发生 trap 后应丢弃实例并重新调用 `createFormatter()`；初始化失败不影响后续新实例。
 

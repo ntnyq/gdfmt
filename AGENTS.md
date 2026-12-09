@@ -6,7 +6,7 @@ gdfmt is a Rust-based GDScript formatter. The Cargo workspace contains ten crate
 
 `packages/gdfmt/` contains the native npm facade and declarations; `packages/wasm/` contains the explicit browser ESM facade. `editors/vscode/` contains the desktop language client and Web Worker extension. Shared pure text/JSON validation and request conversion live in `gdfmt_config`; keep host-specific I/O outside its dependency graph. TypeScript scripts under `scripts/npm/` run through `tsx`; installed-tarball integration tests under `tests/npm/` use Vitest and TypeScript.
 
-Integration tests live in each crate’s `tests/` directory. Shared GDScript fixtures and expected results live in `tests/compatibility/`. `xtask/` implements schema and compatibility tooling; `schemas/` contains the generated configuration schema; `docs/` contains the bilingual VitePress user documentation; `CONTRIBUTING.md` covers workspace structure and contributor workflows.
+Integration tests live in each crate’s `tests/` directory. Shared GDScript fixtures and expected results live in `tests/compatibility/`. `xtask/` implements schema and compatibility tooling; `schemas/` contains the generated configuration schema; `docs/` contains the bilingual VitePress user documentation; `docs/maintainers/development.md` covers workspace structure and contributor workflows.
 
 ## Build, Test, and Development Commands
 
@@ -26,7 +26,7 @@ Use the development toolchain pinned in `rust-toolchain.toml`; preserve the Rust
 - `cargo xtask schema --check` and `cargo xtask compatibility`: detect schema drift and validate fixture expectations.
 - `cargo xtask syntax-coverage`: validate the pinned syntax inventory and coverage evidence.
 
-For engine comparisons, run `cargo xtask conformance --godot /path/to/pinned/godot` and `cargo xtask formatter-conformance --godot /path/to/pinned/godot`; see `CONTRIBUTING.md#engine-comparisons` for the required binary. Ordinary Rust tests require no Godot installation.
+For engine comparisons, run `cargo xtask conformance --godot /path/to/pinned/godot` and `cargo xtask formatter-conformance --godot /path/to/pinned/godot`; see `docs/maintainers/development.md#engine-comparisons` for the required binary. Ordinary Rust tests require no Godot installation.
 
 ## Coding Style & Naming Conventions
 

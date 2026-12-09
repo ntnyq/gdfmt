@@ -64,4 +64,4 @@ span。CLI 退出码和 JavaScript 参数异常由宿主适配器负责，不属
 
 facade 仅在以下条件全部成立时返回可写输出：输入无 parser 错误；输出在相同版本和限制下重解析成功；规范化节点结构及有效 token 原文一致；注释原文、相邻 token、独立行角色及悬空块归属一致；第二次格式化输出完全相同。失败时返回内部诊断且不提供输出。formatter 自身也独立拒绝恢复节点和错误诊断。
 
-复现命令、用例组织与引擎比较见[贡献指南](https://github.com/ntnyq/gdfmt/blob/main/CONTRIBUTING.md)。
+复现命令、用例组织与引擎比较见[开发与测试](../../maintainers/development.md)。

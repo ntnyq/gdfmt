@@ -2,9 +2,8 @@ import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { setTimeout } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
-import { runReleaseCommand } from './commands.ts'
+import { logReleaseProgress, runReleaseCommand } from './commands.ts'
 import { crateChecksum, validateFrozenCrates } from './crate-artifacts.ts'
-import { logReleaseProgress } from './progress.ts'
 import {
   assertCleanReleaseSource,
   readObject,

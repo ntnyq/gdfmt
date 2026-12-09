@@ -51,7 +51,7 @@ VSIX，或运行 `pnpm -C editors/vscode package` 构建，通过 **Extensions: 
 
 源码构建需要固定的 Rust 工具链、Node 22.x 的 22.18+、Node 24.x 的 24.11+ 或 Node 26+，以及
 `package.json` 声明的 pnpm 版本；先运行 `pnpm install --frozen-lockfile`，详见
-[构建准备](https://github.com/ntnyq/gdfmt/blob/main/CONTRIBUTING.md#wasm-and-editors)。
+[构建准备](../../maintainers/development.md#wasm-and-editors)。
 原生 VSIX 必须匹配扩展宿主的 OS/CPU/libc；WSL、SSH 或容器需要对应宿主的目标，
 产物位于 `target/editors/TARGET/`。
 
@@ -114,7 +114,11 @@ code --install-extension ./gdfmt-CORE_VERSION-darwin-arm64.vsix
 
 VS Code 缓冲区只能使用统一换行符。若核心输出需要混合换行以保留 formatter-off 区域或多行字符串，桌面端与 Web 端会报告错误并保持文档不变。输入换行统一时，设置 `lineEnding: "preserve"` 可避免这类冲突；对本身已混合换行的输入，它不保证输出统一。需要保留精确的混合换行输出时使用 CLI。VS Code 可能在载入文件时就统一混合换行，formatter 接收到的是载入后的缓冲区。若保留文本决定了统一换行符，则以核心实际输出为准，而不是覆盖为配置中的结构换行符。
 
-支持 `gdfmt.enable`、`gdfmt.serverPath`、`gdfmt.configPath`。相对路径以所属工作区目录为基准。程序选择顺序为显式路径、受信任工作区安装的 `@gdfmt/gdfmt`、插件内置程序；所选程序必须与插件记录的核心版本完全一致。工作区 npm 脚本使用扩展宿主的 Node，并需满足 npm 包的 Node 版本要求。未信任的工作区只运行内置程序，使用常规配置发现。
+- `gdfmt.enable` 控制是否启用格式化，默认为 `true`。
+- `gdfmt.serverPath` 指定桌面端的格式化可执行文件或 Node CLI 脚本。此设置要求信任工作区，接受绝对路径或相对于工作区目录的路径。
+- `gdfmt.configPath` 指定配置文件，留空时自动发现。相对路径以所属工作区目录为基准，浏览器端的路径限制见 [VS Code Web](#vs-code-web)。
+
+桌面端依次查找显式指定的程序、受信任工作区安装的 `@gdfmt/gdfmt` 和扩展内置程序。所选程序必须与扩展记录的核心版本完全一致。Node 脚本使用扩展宿主的 Node，需满足 npm 包的 Node 版本要求。未信任的工作区使用内置程序和常规配置发现。桌面端的配置、覆盖规则、EditorConfig 和忽略规则遵循 [CLI 配置指南](/zh/guide/configuration)。
 
 提供 **gdfmt: Restart Server**、**gdfmt: Show Output**、**gdfmt: Show Version** 命令。多根目录使用独立客户端。Untitled 文档使用格式化器默认配置，不读取项目配置；其桌面会话在可信环境中采用已设置的全局 `gdfmt.serverPath`，否则使用内置程序。保存到项目后才使用项目配置。浏览器与虚拟工作区使用下方独立的 Web VSIX。
 

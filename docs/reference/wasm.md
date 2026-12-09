@@ -23,7 +23,7 @@ To build from a repository checkout, install dependencies with
 `pnpm install --frozen-lockfile`, then run `pnpm build:wasm`.
 Building requires Node 22.13+ on 22.x, Node 24.x, or Node 26.x, the repository's pnpm version,
 `wasm-pack` and the `wasm32-unknown-unknown` Rust target. See
-[build setup](https://github.com/ntnyq/gdfmt/blob/main/CONTRIBUTING.md#wasm-and-editors).
+[build setup](../maintainers/development.md#wasm-and-editors).
 
 ## Loading and bundlers
 
@@ -106,7 +106,8 @@ configuration restrictions belong to the adapter, not the pure text API.
 Invalid parameters throw. Source errors return `output: null`, `changed: false`
 and structured diagnostics. Never edit a document when output is null. Every
 successful output still passes the shared Rust validation checks. Diagnostic
-spans are UTF-8 bytes, not JavaScript UTF-16 positions. The source limit is 16 MiB.
+spans use half-open UTF-8 byte offsets and count BOM and CRLF bytes. Convert them
+before using them as JavaScript UTF-16 positions. The source limit is 16 MiB.
 
 Instances own separate WASM memories and can be garbage collected. After a trap,
 discard the instance and call `createFormatter()` again. A failed initialization

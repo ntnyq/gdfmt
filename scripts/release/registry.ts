@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { setTimeout } from 'node:timers/promises'
-import { logReleaseProgress } from './progress.ts'
+import { logReleaseProgress } from './commands.ts'
 import { readObject } from './project.ts'
 
 export const npmRegistry: string = 'https://registry.npmjs.org'
@@ -14,6 +14,11 @@ export async function registryJson(
   pause: (milliseconds: number) => Promise<void> = setTimeout,
   signal?: AbortSignal,
 ): Promise<Record<string, unknown> | undefined> {
+  const wait =
+    signal && pause === setTimeout
+      ? (delay: number) => setTimeout(delay, undefined, { signal })
+      : pause
+
   for (let attempt = 0; attempt < 4; attempt++) {
     signal?.throwIfAborted()
     const started = Date.now()
@@ -60,9 +65,7 @@ export async function registryJson(
         logReleaseProgress(
           `Retrying GET ${url} in ${retryDelay}ms after HTTP ${response.status}`,
         )
-        await (signal && pause === setTimeout
-          ? setTimeout(retryDelay, undefined, { signal })
-          : pause(retryDelay))
+        await wait(retryDelay)
         continue
       }
       if (!response.ok) await response.body?.cancel()
@@ -88,9 +91,7 @@ export async function registryJson(
       const delay = 1_000 * 2 ** attempt
 
       logReleaseProgress(`Retrying GET ${url} in ${delay}ms`)
-      await (signal && pause === setTimeout
-        ? setTimeout(delay, undefined, { signal })
-        : pause(delay))
+      await wait(delay)
       continue
     }
   }
@@ -98,35 +99,41 @@ export async function registryJson(
 }
 
 /**
- * A failed upload can already have committed. Confirm bytes before deciding to fail.
- * This never automatically repeats a registry write.
+ * Checks whether a write that reported an error actually committed.
+ */
+export async function reconcileRegistryWrite(
+  writeError: unknown,
+  confirm: () => Promise<void>,
+): Promise<void> {
+  logReleaseProgress(
+    'Registry write failed; confirming its outcome before any further writes',
+  )
+
+  try {
+    await confirm()
+  } catch (error) {
+    throw new AggregateError(
+      [writeError, error],
+      'Registry write was not confirmed; preserve the frozen artifacts and retry the failed job',
+    )
+  }
+}
+
+/**
+ * Runs one registry write and confirms its outcome, including on failure.
  */
 export async function confirmRegistryWrite(
   write: () => void | Promise<void>,
   confirm: () => Promise<void>,
 ): Promise<void> {
-  let failed = false
-  let writeError: unknown
-
   try {
     await write()
   } catch (error) {
-    failed = true
-    writeError = error
-    logReleaseProgress(
-      'Registry write failed; confirming its outcome before any further writes',
-    )
+    await reconcileRegistryWrite(error, confirm)
+    return
   }
-  try {
-    await confirm()
-  } catch (error) {
-    if (failed)
-      throw new AggregateError(
-        [writeError, error],
-        'Registry write was not confirmed; preserve the frozen artifacts and retry the failed job',
-      )
-    throw error
-  }
+
+  await confirm()
 }
 
 export async function npmVersion(

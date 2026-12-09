@@ -54,44 +54,34 @@ export async function prepareRelease(
   assert.equal(matrix.completeMatrix, true)
   await mkdir(destination, { recursive: true })
   const packages: ReleasePackage[] = []
+  const freeze = async (
+    sourceDirectory: string,
+    name: string,
+    file: string,
+  ) => {
+    const path = join(destination, file)
 
-  for (const target of targets) {
-    const file = `gdfmt-${target.id}-${version}.tgz`
-
-    await copyFile(
-      join(source, `npm-${target.id}-24.0.0`, file),
-      join(destination, file),
-    )
-    packages.push({
-      name: `@gdfmt/${target.id}`,
-      file,
-      integrity: integrity(join(destination, file)),
-    })
+    await copyFile(join(sourceDirectory, file), path)
+    packages.push({ name, file, integrity: integrity(path) })
   }
+
+  for (const target of targets)
+    await freeze(
+      join(source, `npm-${target.id}-24.0.0`),
+      `@gdfmt/${target.id}`,
+      `gdfmt-${target.id}-${version}.tgz`,
+    )
 
   const wasmDirectory = join(source, 'npm-wasm')
   const wasm = readJson(join(wasmDirectory, 'acceptance.json'))
 
   validateWasmReceipt(wasm, wasmDirectory, version, matrix.revision)
-  const wasmFile = `gdfmt-wasm-${version}.tgz`
-
-  await copyFile(join(wasmDirectory, wasmFile), join(destination, wasmFile))
-  packages.push({
-    name: wasmNpmPackage,
-    file: wasmFile,
-    integrity: integrity(join(destination, wasmFile)),
-  })
-  const file = `gdfmt-${version}.tgz`
-
-  await copyFile(
-    join(source, `npm-${targets[0].id}-24.0.0`, file),
-    join(destination, file),
+  await freeze(wasmDirectory, wasmNpmPackage, `gdfmt-wasm-${version}.tgz`)
+  await freeze(
+    join(source, `npm-${targets[0].id}-24.0.0`),
+    publicNpmPackage,
+    `gdfmt-${version}.tgz`,
   )
-  packages.push({
-    name: publicNpmPackage,
-    file,
-    integrity: integrity(join(destination, file)),
-  })
   await writeFile(
     join(destination, 'release.json'),
     `${JSON.stringify({ schemaVersion: 1, version, revision: matrix.revision, channel: releaseChannel(version), packages, matrix, wasm }, null, 2)}\n`,
@@ -160,14 +150,12 @@ export function validateFrozenRelease(
     expected,
     'expected five platforms, WASM, then the root package',
   )
-  const packages: ReleasePackage[] = expected.map(entry => {
+  const packages: ReleasePackage[] = expected.map((entry, index) => {
     const path = join(directory, entry.file)
     const actualIntegrity = integrity(path)
-    const declared = entries.find(item => item.name === entry.name)
 
-    assert.ok(declared)
     assert.equal(
-      declared.integrity,
+      entries[index].integrity,
       actualIntegrity,
       `frozen tarball changed: ${entry.name}`,
     )

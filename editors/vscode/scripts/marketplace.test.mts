@@ -17,7 +17,8 @@ import {
 import { runTests as runWebTests } from '@vscode/test-web'
 import { assert, expect, test } from 'vitest'
 import { readJson, repositoryRoot } from '../../../scripts/release/project.ts'
-import { extensionRoot, runTsdown } from './tsdown.mts'
+import { desktopHost, webHost } from './test-hosts.mts'
+import { extensionRoot, runTestBundle } from './tsdown.mts'
 
 test.skipIf(process.env.GDFMT_MARKETPLACE_WEB === undefined)(
   'installed Marketplace extension formats in the selected Extension Host',
@@ -34,8 +35,6 @@ test.skipIf(process.env.GDFMT_MARKETPLACE_WEB === undefined)(
     if (upgradeFrom) expect(upgradeFrom).toMatch(/^\d+\.\d+\.\d+$/)
 
     const manifest = readJson(resolve(extensionRoot, 'package.json'))
-    const version = '1.96.4'
-    const cachePath = resolve(repositoryRoot, '.vscode-test')
     const profile = await mkdtemp(join(tmpdir(), 'gdfmt-gallery-'))
     const driver = join(profile, 'test-extension')
     const testPath = join(driver, web ? 'test.js' : 'test.cjs')
@@ -53,20 +52,13 @@ test.skipIf(process.env.GDFMT_MARKETPLACE_WEB === undefined)(
       }),
     )
     await writeFile(join(driver, 'empty.cjs'), 'exports.activate = () => {}\n')
-    runTsdown(
-      '--config',
-      'tsdown.test.config.mts',
-      '--filter',
-      web ? 'marketplace-web' : 'marketplace-desktop',
-      '--out-dir',
-      driver,
-    )
+    runTestBundle(web ? 'marketplace-web' : 'marketplace-desktop', driver)
     const report: Record<string, unknown> = {
       schemaVersion: 1,
       checkedAt: new Date().toISOString(),
       extensionVersion: manifest.version,
       coreVersion: manifest.gdfmtVersion,
-      vscodeVersion: version,
+      vscodeVersion: desktopHost.version,
       source: 'gallery',
       web,
       upgradeFrom,
@@ -75,25 +67,17 @@ test.skipIf(process.env.GDFMT_MARKETPLACE_WEB === undefined)(
     try {
       if (web) {
         await runWebTests({
-          browserType: 'chromium',
+          ...webHost,
           // test-web documents this flag for external resources from its local host.
           // It applies only to this disposable browser, not the normal Web CI suite.
           browserOptions: ['--disable-web-security'],
-          headless: true,
-          coi: false,
-          quality: 'stable',
-          commit: 'cd4ee3b1c348a13bafd8f9ad8060705f6d4b9cba',
           extensionDevelopmentPath: driver,
           extensionTestsPath: testPath,
           extensionIds: [{ id: 'ntnyq.gdfmt', preRelease: false }],
           port: 3001,
-          testRunnerDataDir: resolve(
-            repositoryRoot,
-            'target/vscode-web-test/runtime',
-          ),
         })
-        report.crossOriginIsolated = false
-        report.browser = 'chromium'
+        report.crossOriginIsolated = webHost.coi
+        report.browser = webHost.browserType
         report.webSecurityDisabled = true
       } else {
         const extensions = join(profile, 'extensions')
@@ -105,8 +89,7 @@ test.skipIf(process.env.GDFMT_MARKETPLACE_WEB === undefined)(
         ]
         const command = (args: string[]) =>
           runVSCodeCommand([...args, ...profileArgs], {
-            version,
-            cachePath,
+            ...desktopHost,
             timeout: 60_000,
           })
 
@@ -161,8 +144,7 @@ test.skipIf(process.env.GDFMT_MARKETPLACE_WEB === undefined)(
           .update(await readFile(server))
           .digest('hex')
         await runDesktopTests({
-          version,
-          cachePath,
+          ...desktopHost,
           timeout: 90_000,
           extensionDevelopmentPath: driver,
           extensionTestsPath: testPath,

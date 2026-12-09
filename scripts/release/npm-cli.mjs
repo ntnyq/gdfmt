@@ -10,7 +10,7 @@ if (process.argv[2] === 'dist-tag') {
   assert.equal(
     requireNpm('../package.json').version,
     compatibility.version,
-    `The temporary dist-tag patch only supports npm ${compatibility.version}; validate unpatched OIDC dist-tags before changing npm (see RELEASING.md)`,
+    `The temporary dist-tag patch only supports npm ${compatibility.version}; validate unpatched OIDC dist-tags before changing npm (see docs/maintainers/releasing.md)`,
   )
   const DistTag = requireNpm('../lib/commands/dist-tag.js')
   const fetchTags = DistTag.prototype.fetchTags
@@ -18,7 +18,7 @@ if (process.argv[2] === 'dist-tag') {
   DistTag.prototype.fetchTags = function (spec, options) {
     // Temporary workaround observed during alpha.5 recovery. Remove after an
     // unpatched, pinned npm passes scoped GET/PUT and GitHub OIDC promotion;
-    // see RELEASING.md for the removal checks. Preserve npm's auth handling.
+    // see docs/maintainers/releasing.md for the removal checks. Preserve npm's auth handling.
     spec.escapedName = spec.escapedName.replace(/%2f/gi, '%2F')
     return fetchTags.call(this, spec, options)
   }

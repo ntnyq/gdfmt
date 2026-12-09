@@ -6,8 +6,8 @@ import { dirname, join, resolve } from 'node:path'
 import { setTimeout } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { runReleaseCommand } from './commands.ts'
-import { logReleaseProgress } from './progress.ts'
+import { logReleaseProgress, runReleaseCommand } from './commands.ts'
+import { validateEditorReceipt } from './editor-artifacts.ts'
 import { compareVersions, readObject, validateVersion } from './project.ts'
 
 const GALLERY_TARGETS: Readonly<Record<string, string>> = {
@@ -75,35 +75,18 @@ export async function validateMarketplaceBundle(
 
     assert.ok(galleryTarget, 'unknown editor target')
     assert.ok(!artifacts.some(artifact => artifact.target === receipt.target))
-    assert.equal(receipt.schemaVersion, 1)
-    assert.equal(receipt.revision, revision)
-    assert.equal(receipt.coreVersion, manifest.version)
-    assert.equal(receipt.cleanSource, true)
-    assert.equal(receipt.published, false)
     assert.ok(typeof receipt.extensionVersion === 'string')
     validateVersion(receipt.extensionVersion)
     assert.ok(!receipt.extensionVersion.includes('-'))
     extensionVersion ??= receipt.extensionVersion
     assert.equal(receipt.extensionVersion, extensionVersion)
 
-    if (receipt.target === 'web') {
-      assert.equal(receipt.webExtensionHostPassed, true)
-      assert.equal(receipt.browser, 'chromium')
-      assert.equal(receipt.crossOriginIsolated, false)
-    } else {
-      assert.equal(receipt.nativeSmokePassed, true)
-
-      if (receipt.target !== 'linux-x64-musl') {
-        assert.equal(receipt.extensionHostPassed, true)
-        assert.equal(receipt.installedVsixPassed, true)
-      }
-      if (receipt.target === 'linux-x64-gnu')
-        assert.equal(receipt.godotToolsPassed, true)
-    }
-
-    const file: string = `gdfmt-${manifest.version}-${receipt.target}.vsix`
-
-    assert.equal(receipt.file, file)
+    const file = validateEditorReceipt(
+      receipt,
+      receipt.target,
+      manifest.version,
+      revision,
+    )
     const archive = await readFile(join(directory, file))
     const sha512 = createHash('sha512').update(archive).digest('hex')
 
@@ -128,14 +111,10 @@ export async function validateMarketplaceBundle(
   }
 }
 
-/**
- * Validate every existing target before any write, including partial rollouts.
- * Matching immutable bytes may be resumed; prerelease reuse and downgrades stop.
- */
-export function planMarketplacePublication(
+function validateMarketplaceListing(
   bundle: MarketplaceBundle,
   input: unknown,
-): MarketplaceArtifact[] {
+): Map<string, Record<string, unknown>> {
   const listing = readObject(input)
 
   assert.equal(readObject(listing.publisher).publisherName, 'ntnyq')
@@ -146,9 +125,11 @@ export function planMarketplacePublication(
     'complete Gallery history required',
   )
   assert.ok(Array.isArray(listing.versions))
-  const versions = listing.versions.map(readObject)
+  const versions = new Map<string, Record<string, unknown>>()
 
-  for (const version of versions) {
+  for (const input of listing.versions) {
+    const version = readObject(input)
+
     assert.ok(typeof version.version === 'string')
     assert.ok(
       compareVersions(version.version, bundle.extensionVersion) <= 0,
@@ -180,24 +161,39 @@ export function planMarketplacePublication(
       artifact.sha256,
       'Gallery bytes differ from frozen VSIX; use a new extension version',
     )
-    assert.equal(
-      versions.filter(
-        candidate =>
-          candidate.version === version.version &&
-          candidate.targetPlatform === version.targetPlatform,
-      ).length,
-      1,
-    )
+    assert.ok(!versions.has(artifact.galleryTarget), 'duplicate Gallery target')
+    versions.set(artifact.galleryTarget, version)
   }
 
+  return versions
+}
+
+/**
+ * Validate every existing target before any write, including partial rollouts.
+ * Matching immutable bytes may be resumed; prerelease reuse and downgrades stop.
+ */
+export function planMarketplacePublication(
+  bundle: MarketplaceBundle,
+  input: unknown,
+): MarketplaceArtifact[] {
+  const versions = validateMarketplaceListing(bundle, input)
+
   return bundle.artifacts.filter(
-    artifact =>
-      !versions.some(
-        version =>
-          version.version === bundle.extensionVersion &&
-          version.targetPlatform === artifact.galleryTarget,
-      ),
+    artifact => !versions.has(artifact.galleryTarget),
   )
+}
+
+function isMarketplaceVersionValidated(
+  version: Record<string, unknown> | undefined,
+): boolean {
+  if (!version) return false
+  assert.ok(
+    typeof version.flags === 'number' &&
+      Number.isSafeInteger(version.flags) &&
+      version.flags >= 0,
+  )
+
+  return (version.flags & 1) !== 0
 }
 
 /**
@@ -209,25 +205,9 @@ export function isMarketplaceTargetValidated(
   input: unknown,
   galleryTarget: string,
 ): boolean {
-  planMarketplacePublication(bundle, input)
-  const versions = readObject(input).versions
-
-  assert.ok(Array.isArray(versions))
-  const version = versions
-    .map(readObject)
-    .find(
-      version =>
-        version.version === bundle.extensionVersion &&
-        version.targetPlatform === galleryTarget,
-    )
-  if (!version) return false
-  assert.ok(
-    typeof version.flags === 'number' &&
-      Number.isSafeInteger(version.flags) &&
-      version.flags >= 0,
+  return isMarketplaceVersionValidated(
+    validateMarketplaceListing(bundle, input).get(galleryTarget),
   )
-
-  return (version.flags & 1) !== 0
 }
 
 async function publishMarketplace(
@@ -359,12 +339,13 @@ async function publishMarketplace(
   }
 
   const after = await readListing()
+  const versions = validateMarketplaceListing(bundle, after)
 
-  assert.equal(planMarketplacePublication(bundle, after).length, 0)
+  assert.equal(versions.size, bundle.artifacts.length)
 
   for (const artifact of bundle.artifacts)
     assert.ok(
-      isMarketplaceTargetValidated(bundle, after, artifact.galleryTarget),
+      isMarketplaceVersionValidated(versions.get(artifact.galleryTarget)),
     )
 
   await save(after)

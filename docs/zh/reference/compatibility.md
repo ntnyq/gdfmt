@@ -43,7 +43,7 @@ gdfmt 使用自己的布局规则，不是 gdtoolkit 的 `gdformat` 的风格兼
 
 仓库保留原创用例、按版本分类的引擎预期、语法清单和固定项目试用。引擎测试通过精确版本的 Godot 二进制，以 `--check-only` 检查原始与格式化脚本，不执行脚本。语义分析失败与语法失败单独分类。
 
-复现命令和引擎版本见[贡献指南](https://github.com/ntnyq/gdfmt/blob/main/CONTRIBUTING.md#engine-comparisons)，机器可读记录保留在 [`tests/compatibility`](https://github.com/ntnyq/gdfmt/tree/main/tests/compatibility) 和 [`tests/project-trials`](https://github.com/ntnyq/gdfmt/tree/main/tests/project-trials)。
+复现命令和引擎版本见[引擎对比](../../maintainers/development.md#engine-comparisons)，机器可读记录保留在 [`tests/compatibility`](https://github.com/ntnyq/gdfmt/tree/main/tests/compatibility) 和 [`tests/project-trials`](https://github.com/ntnyq/gdfmt/tree/main/tests/project-trials)。
 
 [0.1.0 前完整项目试用](../research/0.1.0-project-trials-review.md)在 4.7 profile 下
 复查了 606 个固定脚本，2,420 种有效布局全部通过，606 个审查指纹均未改变，

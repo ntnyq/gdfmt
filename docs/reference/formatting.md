@@ -68,4 +68,4 @@ their host adapters, not the pure Rust result.
 
 The facade returns writable output only if the input has no parser errors, the output reparses with the same profile/limits, normalized node topology and significant token spellings agree, comment text/adjacent tokens/own-line roles/dangling block ownership agree, and a second formatting pass is identical. Failure returns no output and an internal diagnostic. Recovery nodes and error diagnostics are refused independently by the formatter.
 
-Reproduction commands, fixture organization and engine comparisons are documented in [contributing](https://github.com/ntnyq/gdfmt/blob/main/CONTRIBUTING.md).
+Reproduction commands, fixture organization and engine comparisons are documented in [development and testing](../maintainers/development.md).

@@ -8,13 +8,14 @@ import {
   writeFile,
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { runTests, runVSCodeCommand } from '@vscode/test-electron'
 import { expect, test } from 'vitest'
-import { readJson, repositoryRoot } from '../../../scripts/release/project.ts'
+import { readJson } from '../../../scripts/release/project.ts'
 import { preservationCases } from '../tests/preservation-cases.ts'
-import { packageExtension } from './package.mts'
-import { extensionRoot, runTsdown } from './tsdown.mts'
+import { packageExtension, recordExtensionHostAcceptance } from './package.mts'
+import { desktopHost } from './test-hosts.mts'
+import { extensionRoot, runTestBundle } from './tsdown.mts'
 
 test(
   'desktop Extension Host and installed VSIX',
@@ -85,12 +86,8 @@ test(
       ).toBe(test.formatted)
     }
 
-    runTsdown('--config', 'tsdown.test.config.mts', '--filter', 'desktop')
-    const host = {
-      version: '1.96.4',
-      cachePath: resolve(repositoryRoot, '.vscode-test'),
-      timeout: 30_000,
-    }
+    runTestBundle('desktop')
+    const host = { ...desktopHost, timeout: 30_000 }
     const isGodotToolsEnabled = process.env.GDFMT_TEST_GODOT_TOOLS === '1'
     const profile = await mkdtemp(join(tmpdir(), 'gdfmt-vscode-profile-'))
 
@@ -216,15 +213,11 @@ test(
       await rm(installedProfile, { recursive: true, force: true })
     }
 
-    const receiptPath = resolve(dirname(vsix), 'acceptance.json')
-    const receipt: unknown = JSON.parse(await readFile(receiptPath, 'utf8'))
-
-    if (!receipt || typeof receipt !== 'object')
-      throw new Error('invalid VSIX receipt')
-
-    await writeFile(
-      receiptPath,
-      `${JSON.stringify({ ...receipt, extensionHostPassed: true, installedVsixPassed: true, godotToolsPassed: isGodotToolsEnabled, vscodeVersion: '1.96.4' }, null, 2)}\n`,
-    )
+    await recordExtensionHostAcceptance(vsix, {
+      extensionHostPassed: true,
+      installedVsixPassed: true,
+      godotToolsPassed: isGodotToolsEnabled,
+      vscodeVersion: desktopHost.version,
+    })
   },
 )

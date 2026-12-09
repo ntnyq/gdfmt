@@ -113,4 +113,4 @@ var points = [
 
 当前 typed collection 的类型引用保持不可拆分；即使设置强制多行，也不能把字面量的换行策略套到类型的 `[` 后。未先验证语法的情况下，不能靠自动增加括号或反斜杠来强行满足宽度。
 
-来源：[typed collection 回归](https://github.com/ntnyq/gdfmt/blob/main/crates/gdfmt_formatter/tests/format.rs)、[贡献者验证流程](https://github.com/ntnyq/gdfmt/blob/main/CONTRIBUTING.md)、[格式化契约](../reference/formatting.md)。
+来源：[typed collection 回归](https://github.com/ntnyq/gdfmt/blob/main/crates/gdfmt_formatter/tests/format.rs)、[贡献者验证流程](../maintainers/development.md#validate-a-change)、[格式化契约](../reference/formatting.md)。

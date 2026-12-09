@@ -2,9 +2,8 @@
 
 The gdfmt command runner and command-line executable.
 
-Install the published prerelease with `cargo install gdfmt_cli --version '=0.1.0-rc.1' --locked`,
-then run `gdfmt --help`. Cargo prereleases require an explicit version; the
-executable is named `gdfmt`, while the package is `gdfmt_cli`.
+Install the stable release with `cargo install gdfmt_cli --version '=0.1.0' --locked`,
+then run `gdfmt --help`. The executable is named `gdfmt`.
 
 Grammar profiles cover Godot 4.3–4.7. Full Godot compatibility is not declared.
 
