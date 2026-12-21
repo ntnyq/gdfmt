@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "manifestSha256": "43a4c2b99bb2c06e13422642db5c08f565c44515d13e3f6649e3b4e4edaac8c0",
+  "manifestSha256": "0d82ac71eb4575d5abf88c810e293a7bb9885c2cc5b1692f683f78c9bd396baf",
   "cases": {
     "godot-demos/2d/bullet_shower/bullets.gd": {
       "gdfmtSha256": "f43d62d64dd4034c6d1736c9de478eac7e0c04a730e35cae85986710c6201c7a",
@@ -1084,7 +1084,7 @@
     },
     "godot-demos/3d/truck_town/town/town_scene.gd": {
       "gdfmtSha256": "d13595f4a165009be06db8826c539109299152869ad6b6de0e2d98217a646416",
-      "gdtoolkitSha256": "bd63e4eddb19b2a16df3ead4968a8249f6bc156ab94cd90b352b760ccd9dc500",
+      "gdtoolkitSha256": "07956e1a06f5cae3a89f1f7442b0ce213e3a3b4c83bdcf6272aea956965d8ec7",
       "categories": ["layout", "parentheses-commas-semicolons"]
     },
     "godot-demos/3d/truck_town/vehicles/follow_camera.gd": {
@@ -1519,7 +1519,7 @@
     },
     "godot-demos/misc/2.5d/addons/node25d/main_screen/viewport_25d.gd": {
       "gdfmtSha256": "80c1aaf3b70a5efe97c202680d62d70d96abfd94fe32685c1e9d06b8dce2d284",
-      "gdtoolkitSha256": "a88b8d2dba551f4f3fdcddb6209ea1026d1012a715867f13515beb050d7900a1",
+      "gdtoolkitSha256": "452edacd464da64eab3b277b711d188e649a32c8c31a89be4f9550670d24d821",
       "categories": ["layout"]
     },
     "godot-demos/misc/2.5d/addons/node25d/node25d_plugin.gd": {

@@ -5,6 +5,10 @@ packages:
   - '!packages/gdfmt'
   - editors/*
 
+overrides:
+  # The VS Code bundles disable declaration generation. Keep vue-tsc on TypeScript 6 in docs.
+  'rolldown-plugin-dts>vue-tsc:peer': '-'
+
 allowBuilds:
   esbuild: true
   '@playwright/browser-chromium': false

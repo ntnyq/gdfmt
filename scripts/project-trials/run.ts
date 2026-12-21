@@ -522,7 +522,7 @@ async function writeDiff(
     assert.ok(hunk >= 0, 'missing comparison diff hunks')
     await writeFile(
       path,
-      `--- gdtoolkit-4.5.0\n+++ gdfmt\n${result.stdout.slice(hunk)}`,
+      `--- gdtoolkit-4.8.0\n+++ gdfmt\n${result.stdout.slice(hunk)}`,
     )
   } finally {
     await rm(directory, { recursive: true, force: true })
@@ -659,7 +659,7 @@ async function main(): Promise<void> {
   const manifest = readObject(JSON.parse(manifestBytes.toString('utf8')))
 
   assert.equal(manifest.schemaVersion, 1)
-  assert.equal(manifest.gdtoolkit, '4.5.0')
+  assert.equal(manifest.gdtoolkit, '4.8.0')
   assert.ok(Array.isArray(manifest.projects) && manifest.projects.length > 0)
   const projects = manifest.projects.map(parseProject)
 
