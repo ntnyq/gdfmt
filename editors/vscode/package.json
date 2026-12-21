@@ -109,7 +109,7 @@
     "workspace"
   ],
   "engines": {
-    "vscode": "^1.150.0"
+    "vscode": "^1.96.0"
   },
   "capabilities": {
     "untrustedWorkspaces": {
