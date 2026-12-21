@@ -21,7 +21,7 @@ clap = { version = "4.6", features = ["derive"] }
 ignore = "0.4"
 globset = "0.4"
 ec4rs = { version = "1.2", features = ["track-source"] }
-jsonschema = { version = "0.65", default-features = false }
+jsonschema = { version = "0.66", default-features = false }
 rowan = "0.17"
 schemars = "1.2"
 serde = { version = "1", features = ["derive"] }

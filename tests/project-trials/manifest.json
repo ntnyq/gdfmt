@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "gdtoolkit": "4.5.0",
+  "gdtoolkit": "4.8.0",
   "projects": [
     {
       "id": "godot-demos",
@@ -1844,9 +1844,7 @@
       "reference": "4.7-6ad6167",
       "sourceRejections": {
         "2d/tween/main.gd": {
-          "diagnostics": [
-            "LEX005"
-          ],
+          "diagnostics": ["LEX005"],
           "engineError": "Unindent doesn't match the previous indentation level.",
           "reason": "Pinned upstream source dedents a lambda to a continuation column absent from the indentation stack."
         }
@@ -2521,9 +2519,7 @@
           "line": 266,
           "column": 4,
           "context": "\t\t\t# if the event is given it needs to matc\n                        ^\n",
-          "expected": [
-            "COLON"
-          ]
+          "expected": ["COLON"]
         },
         "tests/test_automatic_transition_leaving_compound_state.gd": {
           "exception": "UnexpectedCharacters",

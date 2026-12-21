@@ -22,14 +22,14 @@ pnpm trials --fetch --godot /path/to/pinned/godot-4.7
 
 Omit `--fetch` for subsequent offline runs. Downloads and cached inputs must match
 their SHA-256 digests. Extra `.gd` files fail the inventory check. The runner checks
-all ten Python dependency versions against the hash-locked requirements, and the
+all Python dependency versions against the hash-locked requirements, and the
 Godot binary against the existing exact 4.7 engine pin. The tested Python version
 is 3.12.14. The runner resolves `venv/Scripts/python.exe` on Windows; `--python`
 overrides the interpreter path on any platform. Set `GDFMT_TRIAL_PYTHON` using your
 shell's environment-variable syntax when running the optional bridge test.
 
 The TypeScript runner prepares inputs, calls `cargo run --locked -p xtask --
-project-trials --input <JSON> --report <JSON>`, compares gdtoolkit 4.5.0 at width 100,
+project-trials --input <JSON> --report <JSON>`, compares gdtoolkit 4.8.0 at width 100,
 and checks `reviewed.json`. Rust uses the validated facade for four layouts under
 the explicitly fixed 4.7 language profile: tab/100/preserve, tab/40/preserve,
 two spaces/40/CRLF/no blank lines/no final newline, and four spaces/100/LF/one
@@ -56,7 +56,7 @@ categories, so a layout change also requires renewed review.
 
 `gdtoolkitRejections` in the manifest records exact comparator parse diagnostics.
 Eight State Charts scripts start with a UTF-8 BOM, and one has own-line comments
-after explicit continuations; gdtoolkit 4.5.0 rejects these sources. These cases
+after explicit continuations; gdtoolkit 4.8.0 rejects these sources. These cases
 still pass every gdfmt invariant layout and retain their gdfmt output fingerprints.
 The comparison output/hash is null and the category is
 `gdtoolkit-rejected-gdfmt-accepted`. Unexpected failures or a pinned rejection

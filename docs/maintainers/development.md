@@ -81,11 +81,13 @@ version. For historical prerelease upgrades, see the
 Use Node 22.18+ on 22.x, Node 24.11+ on 24.x, or Node 26+, with the pnpm version declared in the root
 `package.json`, and the pinned Rust toolchain. Run `pnpm install --frozen-lockfile`
 in the repository root before the commands below. Desktop-only builds do not
-need wasm-pack or the WASM target.
+need wasm-pack or the WASM target. For the desktop Extension Host and both
+Marketplace tests, use Node 24.11+ on 24.x or Node 26+ because
+`@vscode/test-electron` 4 requires Node 24.5 or later.
 
 ```sh
 rustup target add wasm32-unknown-unknown
-cargo install wasm-pack --version 0.15.1 --locked
+cargo install wasm-pack --version 0.15.2 --locked
 pnpm build:wasm
 pnpm exec playwright install chromium
 pnpm test:wasm
